@@ -1,0 +1,86 @@
+# Local development services.
+#
+#   docker compose up -d                  PostgreSQL 17 + MinIO (run the API with `npm run start:dev`)
+#   docker compose --profile app up -d    ... and the API container from the Dockerfile
+#
+# Ports: PostgreSQL 5432, MinIO S3 API 9000, MinIO console 9001 (minioadmin / minioadmin).
+# The databases `alcourses` (development) and `alcourses_test` (e2e tests) are
+# created on first start. Data persists in the named volumes; remove it with
+# `docker compose down -v`.
+
+name: al-courses
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: alcourses
+      POSTGRES_PASSWORD: alcourses
+      POSTGRES_DB: alcourses
+      # UTF-8 throughout: course content is Sinhala, Tamil and English.
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale-provider=icu --icu-locale=und
+      TZ: UTC
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U alcourses -d alcourses']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Official MinIO images are no longer published; this is the community-
+  # maintained build of the open-source server. Any S3-compatible store works.
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - minio-data:/data
+
+  # Creates the bucket (S3_BUCKET) once MinIO answers, then exits.
+  minio-setup:
+    image: amazon/aws-cli:2.43.4
+    depends_on:
+      - minio
+    environment:
+      AWS_ACCESS_KEY_ID: minioadmin
+      AWS_SECRET_ACCESS_KEY: minioadmin
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ['/bin/sh', '-c']
+    command:
+      - >
+        until aws --endpoint-url http://minio:9000 s3api list-buckets > /dev/null 2>&1; do sleep 1; done;
+        aws --endpoint-url http://minio:9000 s3api head-bucket --bucket al-courses 2> /dev/null
+        || aws --endpoint-url http://minio:9000 s3 mb s3://al-courses
+    restart: 'no'
+
+  api:
+    profiles: [app]
+    build: .
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://alcourses:alcourses@postgres:5432/alcourses?schema=public
+      # Presigned upload/download URLs carry this host: add `127.0.0.1 minio`
+      # to your hosts file so the browser can reach them.
+      S3_ENDPOINT: http://minio:9000
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-setup:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
+  minio-data:

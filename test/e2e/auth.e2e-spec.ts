@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ErrorCode } from '../../src/common/errors/error-codes';
+import { bodyOf, Http, MOBILE, refreshCookie, STUDENT_APP_ORIGIN } from './support/http';
+import { type AuthBody, PASSWORD, uniqueMobile } from './support/scenario';
+import { createTestApp, type TestApp } from './support/test-app';
+
+describe('Student auth: register -> login -> refresh -> logout', () => {
+  let t: TestApp;
+  let http: Http;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    http = new Http(t.server);
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  it('runs the browser flow with the httpOnly refresh cookie', async () => {
+    const mobile = uniqueMobile();
+    const web = { Origin: STUDENT_APP_ORIGIN };
+
+    // Register: access token in the body, refresh token only in the cookie.
+    let res = await http
+      .post('/auth/student/register', {
+        body: { fullName: 'කසුන් සිල්වා', mobile, password: PASSWORD, alYear: 2027 },
+        headers: web,
+      })
+      .expect(201);
+    const registered = bodyOf<AuthBody>(res);
+    expect(registered.accessToken).toEqual(expect.any(String));
+    expect(registered.refreshToken).toBeUndefined();
+    expect(registered.user.role).toBe('STUDENT');
+    expect(refreshCookie(res)).toEqual(expect.any(String));
+
+    // Login with the mobile number in local format.
+    res = await http
+      .post('/auth/student/login', {
+        body: { identifier: `0${mobile.slice(3)}`, password: PASSWORD },
+        headers: web,
+      })
+      .expect(200);
+    const loggedIn = bodyOf<AuthBody>(res);
+    const firstCookie = refreshCookie(res) ?? '';
+    expect(loggedIn.user.id).toBe(registered.user.id);
+    expect(loggedIn.sessionId).not.toBe(registered.sessionId);
+
+    await http.get('/auth/me', { token: loggedIn.accessToken }).expect(200);
+
+    // The cookie is only honoured from an allow-listed origin (CSRF defence).
+    res = await http
+      .post('/auth/refresh', { headers: { Cookie: `al_refresh=${firstCookie}` } })
+      .expect(403);
+    expect(bodyOf<{ code: string }>(res).code).toBe(ErrorCode.AUTH_ORIGIN_REJECTED);
+
+    // Refresh rotates the cookie within the same session.
+    res = await http
+      .post('/auth/refresh', { headers: { ...web, Cookie: `al_refresh=${firstCookie}` } })
+      .expect(200);
+    const refreshed = bodyOf<AuthBody>(res);
+    const secondCookie = refreshCookie(res) ?? '';
+    expect(secondCookie).not.toBe(firstCookie);
+    expect(refreshed.sessionId).toBe(loggedIn.sessionId);
+    await http.get('/auth/me', { token: refreshed.accessToken }).expect(200);
+
+    // Logout ends this device's session and clears the cookie.
+    res = await http
+      .post('/auth/logout', {
+        token: refreshed.accessToken,
+        headers: { ...web, Cookie: `al_refresh=${secondCookie}` },
+      })
+      .expect(200);
+    expect(refreshCookie(res)).toBeUndefined();
+    expect(String(res.headers['set-cookie'])).toContain('al_refresh=;');
+
+    await http.get('/auth/me', { token: refreshed.accessToken }).expect(401);
+    await http
+      .post('/auth/refresh', { headers: { ...web, Cookie: `al_refresh=${secondCookie}` } })
+      .expect(401);
+
+    // The registration session on the other "device" is unaffected.
+    await http.get('/auth/me', { token: registered.accessToken }).expect(200);
+  });
+
+  it('detects refresh-token reuse for mobile clients and revokes the session', async () => {
+    const mobile = uniqueMobile();
+    let res = await http
+      .post('/auth/student/register', {
+        body: { fullName: 'තරිඳු ජයසිංහ', mobile, password: PASSWORD },
+        headers: MOBILE,
+      })
+      .expect(201);
+    const first = bodyOf<AuthBody>(res);
+    expect(first.refreshToken).toEqual(expect.any(String));
+    expect(refreshCookie(res)).toBeUndefined();
+
+    res = await http
+      .post('/auth/refresh', { body: { refreshToken: first.refreshToken }, headers: MOBILE })
+      .expect(200);
+    const second = bodyOf<AuthBody>(res);
+    expect(second.refreshToken).not.toBe(first.refreshToken);
+
+    // A stolen copy of the old token is presented again: the whole session ends.
+    res = await http
+      .post('/auth/refresh', { body: { refreshToken: first.refreshToken }, headers: MOBILE })
+      .expect(401);
+    expect(bodyOf<{ code: string }>(res).code).toBe(ErrorCode.AUTH_REFRESH_TOKEN_REUSED);
+
+    await http
+      .post('/auth/refresh', { body: { refreshToken: second.refreshToken }, headers: MOBILE })
+      .expect(401);
+    await http.get('/auth/me', { token: second.accessToken }).expect(401);
+  });
+
+  it('rejects a wrong password without saying whether the account exists', async () => {
+    const res = await http
+      .post('/auth/student/login', {
+        body: { identifier: uniqueMobile(), password: PASSWORD },
+        headers: MOBILE,
+      })
+      .expect(401);
+    const unknown = bodyOf<{ code: string; message: string }>(res);
+    expect(unknown.message).not.toMatch(/not found|no account/i);
+  });
+});

@@ -1,0 +1,1127 @@
+// =============================================================================
+// Prisma 7 schema for the A/L Self-Study Course Marketplace pilot.
+//
+// Source of truth: database/schema.sql (the DBML design translated 1:1) plus
+// the additive migration prisma/migrations/20261208000100_auth_and_gaps.
+// Everything that exists only because of that gap migration is marked
+// `// [GAP]` so it is never mistaken for part of the original design.
+//
+// Prisma does not model CHECK constraints or triggers; those live in the SQL
+// migrations and are enforced by PostgreSQL.
+// =============================================================================
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "cjs"
+  previewFeatures = ["partialIndexes", "postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [citext, pg_trgm]
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  STUDENT @map("student")
+  TUTOR   @map("tutor")
+  ADMIN   @map("admin") // [GAP] back-office team member
+
+  @@map("user_role")
+}
+
+enum AccountStatus {
+  INVITED   @map("invited")
+  ACTIVE    @map("active")
+  SUSPENDED @map("suspended")
+
+  @@map("account_status")
+}
+
+enum UiLanguage {
+  SI @map("si")
+  EN @map("en")
+
+  @@map("ui_language")
+}
+
+enum MediumType {
+  SINHALA @map("sinhala")
+  ENGLISH @map("english")
+  TAMIL   @map("tamil")
+
+  @@map("medium_type")
+}
+
+enum AlStream {
+  PHYSICAL_SCIENCE   @map("physical_science")
+  BIOLOGICAL_SCIENCE @map("biological_science")
+  COMMERCE           @map("commerce")
+  ARTS               @map("arts")
+  TECHNOLOGY         @map("technology")
+
+  @@map("al_stream")
+}
+
+enum TokenPurpose {
+  PASSWORD_RESET     @map("password_reset")
+  EMAIL_VERIFICATION @map("email_verification")
+  PHONE_VERIFICATION @map("phone_verification")
+  TUTOR_INVITE       @map("tutor_invite")
+
+  @@map("token_purpose")
+}
+
+enum TutorApprovalStatus {
+  PENDING   @map("pending")
+  APPROVED  @map("approved")
+  SUSPENDED @map("suspended")
+
+  @@map("tutor_approval_status")
+}
+
+enum QualificationType {
+  DEGREE      @map("degree")
+  DIPLOMA     @map("diploma")
+  CERTIFICATE @map("certificate")
+  OTHER       @map("other")
+
+  @@map("qualification_type")
+}
+
+enum VerificationStatus {
+  UNVERIFIED @map("unverified")
+  PENDING    @map("pending")
+  VERIFIED   @map("verified")
+  REJECTED   @map("rejected")
+
+  @@map("verification_status")
+}
+
+enum SocialPlatform {
+  WEBSITE  @map("website")
+  FACEBOOK @map("facebook")
+  YOUTUBE  @map("youtube")
+  LINKEDIN @map("linkedin")
+  OTHER    @map("other")
+
+  @@map("social_platform")
+}
+
+enum VideoStatus {
+  UPLOADING  @map("uploading")
+  PROCESSING @map("processing")
+  READY      @map("ready")
+  FAILED     @map("failed")
+
+  @@map("video_status")
+}
+
+enum VideoQuality {
+  Q360P  @map("360p")
+  Q720P  @map("720p")
+  Q1080P @map("1080p")
+
+  @@map("video_quality")
+}
+
+enum CourseStatus {
+  DRAFT             @map("draft")
+  SUBMITTED         @map("submitted")
+  CHANGES_REQUESTED @map("changes_requested")
+  PUBLISHED         @map("published")
+  UNPUBLISHED       @map("unpublished")
+
+  @@map("course_status")
+}
+
+enum ReviewDecision {
+  APPROVED          @map("approved")
+  CHANGES_REQUESTED @map("changes_requested")
+  REJECTED          @map("rejected")
+
+  @@map("review_decision")
+}
+
+enum PpqDisplayMode {
+  ON_SCREEN @map("on_screen")
+  DOCUMENT  @map("document")
+  BOTH      @map("both")
+
+  @@map("ppq_display_mode")
+}
+
+enum LessonVisibility {
+  DRAFT @map("draft")
+  READY @map("ready")
+
+  @@map("lesson_visibility")
+}
+
+enum AttachmentKind {
+  QUESTION_DOCUMENT @map("question_document")
+  NOTES             @map("notes")
+  FORMULA_SHEET     @map("formula_sheet")
+  OTHER             @map("other")
+
+  @@map("attachment_kind")
+}
+
+enum QuizStatus {
+  DRAFT     @map("draft")
+  PUBLISHED @map("published")
+
+  @@map("quiz_status")
+}
+
+enum EnrolmentStatus {
+  ACTIVE     @map("active")
+  UNENROLLED @map("unenrolled")
+
+  @@map("enrolment_status")
+}
+
+enum CompletionMethod {
+  MANUAL     @map("manual")
+  AUTO_WATCH @map("auto_watch")
+
+  @@map("completion_method")
+}
+
+enum ReportCategory {
+  WRONG_ANSWER  @map("wrong_answer")
+  VIDEO_ISSUE   @map("video_issue")
+  CONTENT_ERROR @map("content_error")
+  OTHER         @map("other")
+
+  @@map("report_category")
+}
+
+enum ReportStatus {
+  OPEN      @map("open")
+  IN_REVIEW @map("in_review")
+  RESOLVED  @map("resolved")
+  DISMISSED @map("dismissed")
+
+  @@map("report_status")
+}
+
+enum NotificationKind {
+  COURSE_APPROVED          @map("course_approved")
+  COURSE_CHANGES_REQUESTED @map("course_changes_requested")
+  COURSE_REJECTED          @map("course_rejected")
+  NEW_REVIEW               @map("new_review")
+  REVIEW_REPLY             @map("review_reply")
+
+  @@map("notification_kind")
+}
+
+enum ContentPlacement {
+  HOME        @map("home")
+  EMPTY_STATE @map("empty_state")
+  BOTH        @map("both")
+
+  @@map("content_placement")
+}
+
+/// [GAP] State of a direct-to-storage multipart video upload.
+enum UploadStatus {
+  PENDING   @map("pending")
+  COMPLETED @map("completed")
+  ABORTED   @map("aborted")
+
+  @@map("upload_status")
+}
+
+// -----------------------------------------------------------------------------
+// Reference data
+// -----------------------------------------------------------------------------
+
+model Subject {
+  id       Int      @id @default(autoincrement()) @map("subject_id") @db.SmallInt
+  code     String   @unique @db.VarChar(20)
+  nameSi   String   @map("name_si") @db.VarChar(100)
+  nameEn   String   @unique @map("name_en") @db.VarChar(100)
+  stream   AlStream
+  isActive Boolean  @default(true) @map("is_active")
+
+  syllabusUnits   SyllabusUnit[]
+  tutorSubjects   TutorSubject[]
+  courses         Course[]
+  comingSoonItems ComingSoonItem[]
+
+  @@map("subjects")
+}
+
+model District {
+  id     Int    @id @default(autoincrement()) @map("district_id") @db.SmallInt
+  nameEn String @unique @map("name_en") @db.VarChar(50)
+  nameSi String @unique @map("name_si") @db.VarChar(50)
+
+  schools         School[]
+  studentProfiles StudentProfile[]
+
+  @@map("districts")
+}
+
+model School {
+  id         Int    @id @default(autoincrement()) @map("school_id")
+  name       String @db.VarChar(200)
+  districtId Int    @map("district_id") @db.SmallInt
+
+  district        District         @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  studentProfiles StudentProfile[]
+
+  @@unique([name, districtId])
+  @@map("schools")
+}
+
+model SyllabusUnit {
+  id         Int     @id @default(autoincrement()) @map("syllabus_unit_id")
+  subjectId  Int     @map("subject_id") @db.SmallInt
+  unitNumber Int     @map("unit_number") @db.SmallInt
+  titleSi    String  @map("title_si") @db.VarChar(200)
+  titleEn    String? @map("title_en") @db.VarChar(200)
+
+  subject     Subject           @relation(fields: [subjectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subunits    SyllabusSubunit[]
+  courseUnits CourseUnit[]
+
+  @@unique([subjectId, unitNumber])
+  @@map("syllabus_units")
+}
+
+model SyllabusSubunit {
+  id             Int     @id @default(autoincrement()) @map("syllabus_subunit_id")
+  syllabusUnitId Int     @map("syllabus_unit_id")
+  code           String  @db.VarChar(20)
+  titleSi        String  @map("title_si") @db.VarChar(200)
+  titleEn        String? @map("title_en") @db.VarChar(200)
+
+  syllabusUnit       SyllabusUnit         @relation(fields: [syllabusUnitId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  courseSubunits     CourseSubunit[]
+  videoChapters      VideoChapter[]
+  pastPaperQuestions PastPaperQuestion[]
+
+  @@unique([syllabusUnitId, code])
+  @@map("syllabus_subunits")
+}
+
+// -----------------------------------------------------------------------------
+// Accounts and authentication
+// -----------------------------------------------------------------------------
+
+model User {
+  id                BigInt        @id @default(autoincrement()) @map("user_id")
+  role              UserRole
+  email             String?       @unique @db.Citext
+  phone             String?       @unique @db.VarChar(15)
+  passwordHash      String?       @map("password_hash")
+  accountStatus     AccountStatus @default(ACTIVE) @map("account_status")
+  preferredLanguage UiLanguage    @default(SI) @map("preferred_language")
+  emailVerifiedAt   DateTime?     @map("email_verified_at") @db.Timestamptz(6)
+  phoneVerifiedAt   DateTime?     @map("phone_verified_at") @db.Timestamptz(6)
+  lastLoginAt       DateTime?     @map("last_login_at") @db.Timestamptz(6)
+  failedLoginCount  Int           @default(0) @map("failed_login_count") @db.SmallInt // [GAP] lockout
+  lockedUntil       DateTime?     @map("locked_until") @db.Timestamptz(6) // [GAP] lockout
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  /// Composite FK target (user_id, role): at most one row in practice.
+  studentProfiles  StudentProfile[]
+  /// Composite FK target (user_id, role): at most one row in practice.
+  tutorProfiles    TutorProfile[]
+  sessions         UserSession[]
+  authTokens       AuthToken[]
+  uploadedFiles    MediaFile[]        @relation("MediaFileUploader")
+  uploadedVideos   Video[]            @relation("VideoUploader")
+  uploadSessions   UploadSession[] // [GAP]
+  problemReports   ProblemReport[]
+  platformFeedback PlatformFeedback[]
+  notifications    Notification[]
+
+  @@unique([id, role])
+  @@map("users")
+}
+
+/// One row per issued refresh token. Rotation creates a new row in the same
+/// family; `sid` in the access token is the family id.
+model UserSession {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @map("session_id") @db.Uuid
+  userId       BigInt    @map("user_id")
+  tokenHash    Bytes     @unique @map("token_hash")
+  userAgent    String?   @map("user_agent")
+  ipAddress    String?   @map("ip_address") @db.Inet
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt   DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  familyId     String    @map("family_id") @db.Uuid // [GAP] rotation family
+  replacedById String?   @map("replaced_by_id") @db.Uuid // [GAP] successor token
+  isPersistent Boolean   @default(false) @map("is_persistent") // [GAP] "stay logged in"
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  replacedBy UserSession?  @relation("SessionRotation", fields: [replacedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  replaces   UserSession[] @relation("SessionRotation")
+
+  @@index([userId])
+  @@index([familyId]) // [GAP]
+  @@index([expiresAt]) // [GAP] cleanup job
+  @@map("user_sessions")
+}
+
+model AuthToken {
+  id           BigInt       @id @default(autoincrement()) @map("token_id")
+  userId       BigInt       @map("user_id")
+  purpose      TokenPurpose
+  tokenHash    Bytes        @unique @map("token_hash")
+  expiresAt    DateTime     @map("expires_at") @db.Timestamptz(6)
+  consumedAt   DateTime?    @map("consumed_at") @db.Timestamptz(6)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  attemptCount Int          @default(0) @map("attempt_count") @db.SmallInt // [GAP] max 5 code attempts
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([userId, purpose], map: "auth_tokens_one_live", where: raw("consumed_at IS NULL"))
+  @@index([expiresAt]) // [GAP] cleanup job
+  @@map("auth_tokens")
+}
+
+// -----------------------------------------------------------------------------
+// Media
+// -----------------------------------------------------------------------------
+
+model MediaFile {
+  id               BigInt   @id @default(autoincrement()) @map("file_id")
+  uploadedById     BigInt?  @map("uploaded_by")
+  storageKey       String   @unique @map("storage_key")
+  originalFilename String   @map("original_filename") @db.VarChar(255)
+  mimeType         String   @map("mime_type") @db.VarChar(100)
+  sizeBytes        BigInt   @map("size_bytes")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  uploadedBy               User?                   @relation("MediaFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  videosAsSource           Video[]                 @relation("VideoSourceFile")
+  videosAsThumbnail        Video[]                 @relation("VideoThumbnailFile")
+  studentProfilePhotos     StudentProfile[]        @relation("StudentProfilePhoto")
+  tutorProfilePhotos       TutorProfile[]          @relation("TutorProfilePhoto")
+  qualificationDocument    QualificationDocument?
+  courseThumbnails         Course[]                @relation("CourseThumbnail")
+  courseQuestionDocuments  Course[]                @relation("CourseQuestionDocument")
+  motivationalContent      MotivationalContent[]
+  lessonAttachments        LessonAttachment[]
+  pastPaperQuestionImages  PastPaperQuestion[]
+  quizQuestionImages       QuizQuestion[]
+  quizOptionImages         QuizOption[]
+
+  @@map("media_files")
+}
+
+model Video {
+  id              BigInt      @id @default(autoincrement()) @map("video_id")
+  uploadedById    BigInt?     @map("uploaded_by")
+  sourceFileId    BigInt?     @map("source_file_id")
+  status          VideoStatus @default(UPLOADING)
+  failureReason   String?     @map("failure_reason")
+  durationSeconds Int?        @map("duration_seconds")
+  hlsManifestKey  String?     @unique @map("hls_manifest_key")
+  thumbnailFileId BigInt?     @map("thumbnail_file_id")
+  providerJobId   String?     @unique @map("provider_job_id") // [GAP] external transcoding job/asset id
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  uploadedBy       User?            @relation("VideoUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  sourceFile       MediaFile?       @relation("VideoSourceFile", fields: [sourceFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  thumbnailFile    MediaFile?       @relation("VideoThumbnailFile", fields: [thumbnailFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  renditions       VideoRendition[]
+  chapters         VideoChapter[]
+  lesson           Lesson?
+  previewForCourse Course?          @relation("CoursePreviewVideo")
+  uploadSessions   UploadSession[] // [GAP]
+
+  @@map("videos")
+}
+
+model VideoRendition {
+  videoId     BigInt       @map("video_id")
+  quality     VideoQuality
+  bitrateKbps Int          @map("bitrate_kbps")
+  playlistKey String       @unique @map("playlist_key")
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([videoId, quality])
+  @@map("video_renditions")
+}
+
+/// [GAP] Tracks an S3 multipart upload for a video so it can be resumed,
+/// completed, aborted, and cleaned up when it goes stale.
+model UploadSession {
+  id               String       @id @default(dbgenerated("gen_random_uuid()")) @map("upload_id") @db.Uuid
+  userId           BigInt       @map("user_id")
+  videoId          BigInt       @map("video_id")
+  storageKey       String       @unique @map("storage_key")
+  s3UploadId       String       @map("s3_upload_id")
+  originalFilename String       @map("original_filename") @db.VarChar(255)
+  mimeType         String       @map("mime_type") @db.VarChar(100)
+  sizeBytes        BigInt       @map("size_bytes")
+  partSizeBytes    Int          @map("part_size_bytes")
+  status           UploadStatus @default(PENDING)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt        DateTime     @map("expires_at") @db.Timestamptz(6)
+  completedAt      DateTime?    @map("completed_at") @db.Timestamptz(6)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([status, expiresAt])
+  @@index([videoId])
+  @@map("upload_sessions")
+}
+
+// -----------------------------------------------------------------------------
+// Profiles
+// -----------------------------------------------------------------------------
+
+model StudentProfile {
+  id          BigInt     @id @map("student_id")
+  role        UserRole   @default(STUDENT)
+  fullName    String     @map("full_name") @db.VarChar(120)
+  schoolId    Int?       @map("school_id")
+  districtId  Int?       @map("district_id") @db.SmallInt
+  alYear      Int?       @map("al_year") @db.SmallInt
+  medium      MediumType @default(SINHALA)
+  stream      AlStream   @default(PHYSICAL_SCIENCE)
+  photoFileId BigInt?    @map("photo_file_id")
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user          User                 @relation(fields: [id, role], references: [id, role], onDelete: Cascade, onUpdate: NoAction)
+  school        School?              @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  district      District?            @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  photoFile     MediaFile?           @relation("StudentProfilePhoto", fields: [photoFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  enrolments    Enrolment[]
+  activityDays  StudyActivityDay[]
+
+  @@map("student_profiles")
+}
+
+model TutorProfile {
+  id                      BigInt              @id @map("tutor_id")
+  role                    UserRole            @default(TUTOR)
+  fullName                String              @map("full_name") @db.VarChar(120)
+  displayName             String              @map("display_name") @db.VarChar(80)
+  bio                     String?             @db.VarChar(1500)
+  teachingExperienceYears Int?                @map("teaching_experience_years") @db.SmallInt
+  teachingExperience      String?             @map("teaching_experience")
+  contactEmail            String?             @map("contact_email") @db.Citext
+  photoFileId             BigInt?             @map("photo_file_id")
+  approvalStatus          TutorApprovalStatus @default(PENDING) @map("approval_status")
+  approvedAt              DateTime?           @map("approved_at") @db.Timestamptz(6)
+  createdAt               DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime            @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user           User                 @relation(fields: [id, role], references: [id, role], onDelete: Cascade, onUpdate: NoAction)
+  photoFile      MediaFile?           @relation("TutorProfilePhoto", fields: [photoFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  subjects       TutorSubject[]
+  socialLinks    TutorSocialLink[]
+  qualifications TutorQualification[]
+  achievements   TutorAchievement[]
+  courses        Course[]
+
+  @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin, map: "tutor_profiles_display_name_trgm_idx") // [GAP] tutor search
+  @@map("tutor_profiles")
+}
+
+model TutorSubject {
+  tutorId   BigInt @map("tutor_id")
+  subjectId Int    @map("subject_id") @db.SmallInt
+
+  tutor   TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  subject Subject      @relation(fields: [subjectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([tutorId, subjectId])
+  @@map("tutor_subjects")
+}
+
+model TutorSocialLink {
+  tutorId  BigInt         @map("tutor_id")
+  platform SocialPlatform
+  url      String         @db.VarChar(500)
+
+  tutor TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([tutorId, platform])
+  @@map("tutor_social_links")
+}
+
+model TutorQualification {
+  id                  BigInt             @id @default(autoincrement()) @map("qualification_id")
+  tutorId             BigInt             @map("tutor_id")
+  qualificationType   QualificationType  @map("qualification_type")
+  title               String             @db.VarChar(200)
+  institution         String             @db.VarChar(200)
+  fieldOfStudy        String?            @map("field_of_study") @db.VarChar(200)
+  startYear           Int                @map("start_year") @db.SmallInt
+  endYear             Int?               @map("end_year") @db.SmallInt
+  isCurrentlyStudying Boolean            @default(false) @map("is_currently_studying")
+  description         String?            @db.VarChar(1000)
+  sortOrder           Int                @map("sort_order")
+  verificationStatus  VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  verifiedAt          DateTime?          @map("verified_at") @db.Timestamptz(6)
+  createdAt           DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  tutor     TutorProfile            @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  documents QualificationDocument[]
+
+  @@unique([tutorId, sortOrder], map: "qual_order_unique")
+  @@map("tutor_qualifications")
+}
+
+model QualificationDocument {
+  id              BigInt   @id @default(autoincrement()) @map("document_id")
+  qualificationId BigInt   @map("qualification_id")
+  fileId          BigInt   @unique @map("file_id")
+  uploadedAt      DateTime @default(now()) @map("uploaded_at") @db.Timestamptz(6)
+
+  qualification TutorQualification @relation(fields: [qualificationId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  file          MediaFile          @relation(fields: [fileId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("qualification_documents")
+}
+
+model TutorAchievement {
+  id           BigInt  @id @default(autoincrement()) @map("achievement_id")
+  tutorId      BigInt  @map("tutor_id")
+  title        String  @db.VarChar(200)
+  description  String? @db.VarChar(1000)
+  achievedYear Int?    @map("achieved_year") @db.SmallInt
+  sortOrder    Int     @map("sort_order")
+
+  tutor TutorProfile @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([tutorId, sortOrder], map: "achievement_order_unique")
+  @@map("tutor_achievements")
+}
+
+// -----------------------------------------------------------------------------
+// Courses and catalogue
+// -----------------------------------------------------------------------------
+
+model Course {
+  id                     BigInt                    @id @default(autoincrement()) @map("course_id")
+  tutorId                BigInt                    @map("tutor_id")
+  subjectId              Int                       @map("subject_id") @db.SmallInt
+  title                  String                    @db.VarChar(150)
+  slug                   String                    @unique @db.VarChar(160)
+  shortDescription       String?                   @map("short_description") @db.VarChar(300)
+  fullDescription        String?                   @map("full_description")
+  targetExamYear         Int?                      @map("target_exam_year") @db.SmallInt
+  targetStream           AlStream                  @default(PHYSICAL_SCIENCE) @map("target_stream")
+  medium                 MediumType                @default(SINHALA)
+  thumbnailFileId        BigInt?                   @map("thumbnail_file_id")
+  previewVideoId         BigInt?                   @unique @map("preview_video_id")
+  questionDocumentFileId BigInt?                   @map("question_document_file_id")
+  ppqDisplayMode         PpqDisplayMode            @default(BOTH) @map("ppq_display_mode")
+  status                 CourseStatus              @default(DRAFT)
+  publishedAt            DateTime?                 @map("published_at") @db.Timestamptz(6)
+  createdAt              DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  /// Maintained by the courses_search_vector_trg trigger ([GAP] migration).
+  searchVector           Unsupported("tsvector")?  @map("search_vector")
+  requiresReview         Boolean                   @default(false) @map("requires_review") // [GAP] structural change after publish (T-PUB-05)
+
+  tutor            TutorProfile            @relation(fields: [tutorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  subject          Subject                 @relation(fields: [subjectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  thumbnailFile    MediaFile?              @relation("CourseThumbnail", fields: [thumbnailFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  previewVideo     Video?                  @relation("CoursePreviewVideo", fields: [previewVideoId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  questionDocument MediaFile?              @relation("CourseQuestionDocument", fields: [questionDocumentFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  learningOutcomes CourseLearningOutcome[]
+  submissions      CourseSubmission[]
+  units            CourseUnit[]
+  quizzes          Quiz[]
+  enrolments       Enrolment[]
+  notifications    Notification[]
+  ratingStats      CourseRatingStats? // [GAP]
+
+  @@index([tutorId], map: "courses_tutor_idx")
+  @@index([subjectId, publishedAt(sort: Desc)], map: "courses_catalogue_idx")
+  @@index([searchVector], type: Gin, map: "courses_search_idx")
+  @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "courses_title_trgm_idx")
+  @@map("courses")
+}
+
+/// [GAP] Cached rating aggregate per course, kept in step transactionally by
+/// the reviews service. Hidden (moderated) reviews are excluded.
+model CourseRatingStats {
+  courseId      BigInt   @id @map("course_id")
+  ratingCount   Int      @default(0) @map("rating_count")
+  ratingSum     Int      @default(0) @map("rating_sum")
+  averageRating Decimal  @default(0) @map("average_rating") @db.Decimal(3, 2)
+  star1Count    Int      @default(0) @map("star_1_count")
+  star2Count    Int      @default(0) @map("star_2_count")
+  star3Count    Int      @default(0) @map("star_3_count")
+  star4Count    Int      @default(0) @map("star_4_count")
+  star5Count    Int      @default(0) @map("star_5_count")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([averageRating(sort: Desc), ratingCount(sort: Desc)])
+  @@map("course_rating_stats")
+}
+
+model CourseLearningOutcome {
+  id          BigInt @id @default(autoincrement()) @map("outcome_id")
+  courseId    BigInt @map("course_id")
+  position    Int    @db.SmallInt
+  outcomeText String @map("outcome_text") @db.VarChar(300)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([courseId, position], map: "outcome_position_unique")
+  @@map("course_learning_outcomes")
+}
+
+model CourseSubmission {
+  id              BigInt          @id @default(autoincrement()) @map("submission_id")
+  courseId        BigInt          @map("course_id")
+  submittedAt     DateTime        @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  decision        ReviewDecision?
+  reviewerComment String?         @map("reviewer_comment")
+  reviewedBy      String?         @map("reviewed_by") @db.VarChar(120)
+  decidedAt       DateTime?       @map("decided_at") @db.Timestamptz(6)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([courseId], map: "course_submissions_one_pending", where: raw("decision IS NULL"))
+  @@index([submittedAt], map: "course_submissions_pending_idx", where: raw("decision IS NULL")) // [GAP] review queue
+  @@map("course_submissions")
+}
+
+model ComingSoonItem {
+  id             Int       @id @default(autoincrement()) @map("item_id")
+  subjectId      Int?      @map("subject_id") @db.SmallInt
+  title          String    @db.VarChar(150)
+  description    String?   @db.VarChar(500)
+  expectedLaunch DateTime? @map("expected_launch") @db.Date
+  displayOrder   Int       @default(0) @map("display_order") @db.SmallInt
+  isActive       Boolean   @default(true) @map("is_active")
+
+  subject Subject? @relation(fields: [subjectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@map("coming_soon_items")
+}
+
+model MotivationalContent {
+  id           Int              @id @default(autoincrement()) @map("content_id")
+  quoteText    String?          @map("quote_text") @db.VarChar(500)
+  attribution  String?          @db.VarChar(120)
+  imageFileId  BigInt?          @map("image_file_id")
+  placement    ContentPlacement @default(BOTH)
+  displayOrder Int              @default(0) @map("display_order") @db.SmallInt
+  isActive     Boolean          @default(true) @map("is_active")
+
+  imageFile MediaFile? @relation(fields: [imageFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("motivational_content")
+}
+
+// -----------------------------------------------------------------------------
+// Curriculum: Course -> Unit -> Subunit -> Lesson
+// -----------------------------------------------------------------------------
+
+model CourseUnit {
+  id             BigInt @id @default(autoincrement()) @map("unit_id")
+  courseId       BigInt @map("course_id")
+  syllabusUnitId Int?   @map("syllabus_unit_id")
+  title          String @db.VarChar(200)
+  position       Int    @db.SmallInt
+
+  course       Course          @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  syllabusUnit SyllabusUnit?   @relation(fields: [syllabusUnitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  subunits     CourseSubunit[]
+
+  @@unique([courseId, position], map: "unit_position_unique")
+  @@map("course_units")
+}
+
+model CourseSubunit {
+  id                BigInt @id @default(autoincrement()) @map("subunit_id")
+  unitId            BigInt @map("unit_id")
+  syllabusSubunitId Int?   @map("syllabus_subunit_id")
+  title             String @db.VarChar(200)
+  position          Int    @db.SmallInt
+
+  unit            CourseUnit       @relation(fields: [unitId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  syllabusSubunit SyllabusSubunit? @relation(fields: [syllabusSubunitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  lessons         Lesson[]
+
+  @@unique([unitId, position], map: "subunit_position_unique")
+  @@map("course_subunits")
+}
+
+model Lesson {
+  id             BigInt           @id @default(autoincrement()) @map("lesson_id")
+  subunitId      BigInt           @map("subunit_id")
+  title          String           @db.VarChar(200)
+  description    String?
+  position       Int              @db.SmallInt
+  visibility     LessonVisibility @default(DRAFT)
+  isFreePreview  Boolean          @default(false) @map("is_free_preview")
+  videoId        BigInt?          @unique @map("video_id")
+  ppqDisplayMode PpqDisplayMode?  @map("ppq_display_mode")
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  subunit            CourseSubunit       @relation(fields: [subunitId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  video              Video?              @relation(fields: [videoId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  attachments        LessonAttachment[]
+  pastPaperQuestions PastPaperQuestion[]
+  quizzes            Quiz[]
+  reviewForQuestions QuizQuestion[]
+  progress           LessonProgress[]
+  notes              LessonNote[]
+  problemReports     ProblemReport[]
+
+  @@unique([subunitId, position], map: "lesson_position_unique")
+  @@map("lessons")
+}
+
+model VideoChapter {
+  id                BigInt @id @default(autoincrement()) @map("chapter_id")
+  videoId           BigInt @map("video_id")
+  startSeconds      Int    @map("start_seconds")
+  title             String @db.VarChar(200)
+  syllabusSubunitId Int?   @map("syllabus_subunit_id")
+
+  video             Video              @relation(fields: [videoId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  syllabusSubunit   SyllabusSubunit?   @relation(fields: [syllabusSubunitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pastPaperQuestion PastPaperQuestion?
+
+  @@unique([videoId, startSeconds])
+  @@map("video_chapters")
+}
+
+model LessonAttachment {
+  id          BigInt         @id @default(autoincrement()) @map("attachment_id")
+  lessonId    BigInt         @map("lesson_id")
+  fileId      BigInt         @map("file_id")
+  displayName String         @map("display_name") @db.VarChar(200)
+  kind        AttachmentKind @default(OTHER)
+  position    Int            @db.SmallInt
+
+  lesson Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  file   MediaFile @relation(fields: [fileId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@unique([lessonId, position], map: "attachment_position_unique")
+  @@map("lesson_attachments")
+}
+
+model PastPaperQuestion {
+  id                BigInt  @id @default(autoincrement()) @map("ppq_id")
+  lessonId          BigInt  @map("lesson_id")
+  paperYear         Int     @map("paper_year") @db.SmallInt
+  questionNumber    Int     @map("question_number") @db.SmallInt
+  syllabusSubunitId Int?    @map("syllabus_subunit_id")
+  questionText      String? @map("question_text")
+  imageFileId       BigInt? @map("image_file_id")
+  chapterId         BigInt? @unique @map("chapter_id")
+  position          Int     @db.SmallInt
+
+  lesson          Lesson           @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  syllabusSubunit SyllabusSubunit? @relation(fields: [syllabusSubunitId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  imageFile       MediaFile?       @relation(fields: [imageFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  chapter         VideoChapter?    @relation(fields: [chapterId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  problemReports  ProblemReport[]
+
+  @@unique([lessonId, paperYear, questionNumber])
+  @@unique([lessonId, position], map: "ppq_position_unique")
+  @@map("past_paper_questions")
+}
+
+// -----------------------------------------------------------------------------
+// Quizzes
+// -----------------------------------------------------------------------------
+
+model Quiz {
+  id               BigInt     @id @default(autoincrement()) @map("quiz_id")
+  courseId         BigInt?    @map("course_id")
+  lessonId         BigInt?    @map("lesson_id")
+  title            String     @db.VarChar(200)
+  instructions     String?
+  passMarkPercent  Decimal    @default(80.00) @map("pass_mark_percent") @db.Decimal(5, 2)
+  isRequired       Boolean    @default(false) @map("is_required")
+  shuffleQuestions Boolean    @default(false) @map("shuffle_questions")
+  shuffleOptions   Boolean    @default(false) @map("shuffle_options")
+  timeLimitSeconds Int?       @map("time_limit_seconds")
+  status           QuizStatus @default(DRAFT)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  course    Course?        @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  lesson    Lesson?        @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+
+  @@index([courseId])
+  @@index([lessonId])
+  @@map("quizzes")
+}
+
+/// Soft-deleted via `archived_at` (see src/prisma/extensions): questions that
+/// already have attempt answers cannot be hard-deleted (FK RESTRICT).
+model QuizQuestion {
+  id             BigInt    @id @default(autoincrement()) @map("question_id")
+  quizId         BigInt    @map("quiz_id")
+  position       Int       @db.SmallInt
+  questionText   String?   @map("question_text")
+  imageFileId    BigInt?   @map("image_file_id")
+  explanation    String?
+  reviewLessonId BigInt?   @map("review_lesson_id")
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quiz           Quiz                @relation(fields: [quizId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  imageFile      MediaFile?          @relation(fields: [imageFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  reviewLesson   Lesson?             @relation(fields: [reviewLessonId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  options        QuizOption[]
+  answers        QuizAttemptAnswer[]
+  problemReports ProblemReport[]
+
+  @@unique([quizId, id])
+  @@unique([quizId, position], map: "question_position_unique")
+  @@map("quiz_questions")
+}
+
+model QuizOption {
+  id          BigInt  @id @default(autoincrement()) @map("option_id")
+  questionId  BigInt  @map("question_id")
+  position    Int     @db.SmallInt
+  optionText  String? @map("option_text")
+  imageFileId BigInt? @map("image_file_id")
+  isCorrect   Boolean @default(false) @map("is_correct")
+
+  question  QuizQuestion        @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  imageFile MediaFile?          @relation(fields: [imageFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  selectedIn QuizAttemptAnswer[]
+
+  @@unique([questionId, id])
+  @@unique([questionId, position], map: "option_position_unique")
+  @@unique([questionId], map: "quiz_options_one_correct", where: raw("is_correct"))
+  @@map("quiz_options")
+}
+
+// -----------------------------------------------------------------------------
+// Learning: enrolments, progress, attempts, notes, activity
+// -----------------------------------------------------------------------------
+
+model Enrolment {
+  id           BigInt          @id @default(autoincrement()) @map("enrolment_id")
+  studentId    BigInt          @map("student_id")
+  courseId     BigInt          @map("course_id")
+  status       EnrolmentStatus @default(ACTIVE)
+  enrolledAt   DateTime        @default(now()) @map("enrolled_at") @db.Timestamptz(6)
+  unenrolledAt DateTime?       @map("unenrolled_at") @db.Timestamptz(6)
+  completedAt  DateTime?       @map("completed_at") @db.Timestamptz(6)
+
+  student        StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  course         Course           @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  lessonProgress LessonProgress[]
+  quizAttempts   QuizAttempt[]
+  notes          LessonNote[]
+  review         CourseReview?
+
+  @@unique([studentId, courseId], map: "one_enrolment_per_course")
+  @@index([courseId])
+  @@map("enrolments")
+}
+
+model LessonProgress {
+  enrolmentId             BigInt            @map("enrolment_id")
+  lessonId                BigInt            @map("lesson_id")
+  resumePositionSeconds   Int               @default(0) @map("resume_position_seconds")
+  furthestPositionSeconds Int               @default(0) @map("furthest_position_seconds")
+  completedAt             DateTime?         @map("completed_at") @db.Timestamptz(6)
+  completionMethod        CompletionMethod? @map("completion_method")
+  firstOpenedAt           DateTime          @default(now()) @map("first_opened_at") @db.Timestamptz(6)
+  lastOpenedAt            DateTime          @default(now()) @map("last_opened_at") @db.Timestamptz(6)
+
+  enrolment Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  lesson    Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([enrolmentId, lessonId])
+  @@index([lessonId])
+  @@index([enrolmentId, lastOpenedAt(sort: Desc)])
+  @@map("lesson_progress")
+}
+
+model QuizAttempt {
+  id              BigInt    @id @default(autoincrement()) @map("attempt_id")
+  enrolmentId     BigInt    @map("enrolment_id")
+  quizId          BigInt    @map("quiz_id")
+  attemptNumber   Int       @map("attempt_number")
+  shuffleSeed     Int       @map("shuffle_seed")
+  startedAt       DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  deadlineAt      DateTime? @map("deadline_at") @db.Timestamptz(6)
+  submittedAt     DateTime? @map("submitted_at") @db.Timestamptz(6)
+  passMarkPercent Decimal   @map("pass_mark_percent") @db.Decimal(5, 2)
+  questionCount   Int?      @map("question_count") @db.SmallInt
+  correctCount    Int?      @map("correct_count") @db.SmallInt
+  scorePercent    Decimal?  @map("score_percent") @db.Decimal(5, 2)
+  passed          Boolean?
+
+  enrolment Enrolment           @relation(fields: [enrolmentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  quiz      Quiz                @relation(fields: [quizId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  answers   QuizAttemptAnswer[]
+
+  @@unique([id, quizId])
+  @@unique([enrolmentId, quizId, attemptNumber])
+  @@unique([enrolmentId, quizId], map: "quiz_attempts_one_open", where: raw("submitted_at IS NULL"))
+  @@index([quizId])
+  @@index([quizId, submittedAt], map: "quiz_attempts_quiz_submitted_idx", where: raw("submitted_at IS NOT NULL")) // [GAP] tutor insights
+  @@map("quiz_attempts")
+}
+
+model QuizAttemptAnswer {
+  attemptId        BigInt    @map("attempt_id")
+  quizId           BigInt    @map("quiz_id")
+  questionId       BigInt    @map("question_id")
+  displayPosition  Int       @map("display_position") @db.SmallInt
+  selectedOptionId BigInt?   @map("selected_option_id")
+  answeredAt       DateTime? @map("answered_at") @db.Timestamptz(6)
+  isCorrect        Boolean?  @map("is_correct")
+
+  attempt        QuizAttempt  @relation(fields: [attemptId, quizId], references: [id, quizId], onDelete: Cascade, onUpdate: NoAction)
+  question       QuizQuestion @relation(fields: [quizId, questionId], references: [quizId, id], onDelete: Restrict, onUpdate: NoAction)
+  selectedOption QuizOption?  @relation(fields: [questionId, selectedOptionId], references: [questionId, id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@id([attemptId, questionId])
+  @@unique([attemptId, displayPosition])
+  @@index([questionId])
+  @@map("quiz_attempt_answers")
+}
+
+model LessonNote {
+  id          BigInt   @id @default(autoincrement()) @map("note_id")
+  enrolmentId BigInt   @map("enrolment_id")
+  lessonId    BigInt   @map("lesson_id")
+  body        String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  enrolment Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  lesson    Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([enrolmentId, lessonId])
+  @@map("lesson_notes")
+}
+
+model StudyActivityDay {
+  studentId      BigInt   @map("student_id")
+  activityDate   DateTime @map("activity_date") @db.Date
+  secondsStudied Int      @default(0) @map("seconds_studied")
+
+  student StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([studentId, activityDate])
+  @@map("study_activity_days")
+}
+
+// -----------------------------------------------------------------------------
+// Reviews, reports, feedback, notifications
+// -----------------------------------------------------------------------------
+
+model CourseReview {
+  id           BigInt    @id @default(autoincrement()) @map("review_id")
+  enrolmentId  BigInt    @unique @map("enrolment_id")
+  rating       Int       @db.SmallInt
+  comment      String?   @db.VarChar(2000)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  hiddenAt     DateTime? @map("hidden_at") @db.Timestamptz(6) // [GAP] back-office moderation
+  hiddenReason String?   @map("hidden_reason") @db.VarChar(300) // [GAP] back-office moderation
+
+  enrolment     Enrolment      @relation(fields: [enrolmentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  reply         ReviewReply?
+  notifications Notification[]
+
+  @@map("course_reviews")
+}
+
+model ReviewReply {
+  reviewId  BigInt   @id @map("review_id")
+  body      String   @db.VarChar(2000)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  review CourseReview @relation(fields: [reviewId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@map("review_replies")
+}
+
+model ProblemReport {
+  id             BigInt         @id @default(autoincrement()) @map("report_id")
+  reporterId     BigInt?        @map("reporter_id")
+  lessonId       BigInt?        @map("lesson_id")
+  quizQuestionId BigInt?        @map("quiz_question_id")
+  ppqId          BigInt?        @map("ppq_id")
+  category       ReportCategory
+  description    String         @db.VarChar(2000)
+  status         ReportStatus   @default(OPEN)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt     DateTime?      @map("resolved_at") @db.Timestamptz(6)
+
+  reporter          User?              @relation(fields: [reporterId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  lesson            Lesson?            @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  quizQuestion      QuizQuestion?      @relation(fields: [quizQuestionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  pastPaperQuestion PastPaperQuestion? @relation(fields: [ppqId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([lessonId])
+  @@index([quizQuestionId]) // [GAP] tutor insights
+  @@index([ppqId]) // [GAP] tutor insights
+  @@index([status, createdAt(sort: Desc)], map: "problem_reports_status_created_idx") // [GAP] report queues
+  @@map("problem_reports")
+}
+
+model PlatformFeedback {
+  id          BigInt   @id @default(autoincrement()) @map("feedback_id")
+  userId      BigInt?  @map("user_id")
+  rating      Int?     @db.SmallInt
+  message     String   @db.VarChar(4000)
+  pageContext String?  @map("page_context") @db.VarChar(200)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@map("platform_feedback")
+}
+
+/// Present in the design, but unused by this backend: notifications are out
+/// of scope for the pilot (T-NOT-01/02). Mapped so the schema matches the DB.
+model Notification {
+  id        BigInt           @id @default(autoincrement()) @map("notification_id")
+  userId    BigInt           @map("user_id")
+  kind      NotificationKind
+  courseId  BigInt?          @map("course_id")
+  reviewId  BigInt?          @map("review_id")
+  title     String           @db.VarChar(200)
+  body      String?
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(6)
+  emailedAt DateTime?        @map("emailed_at") @db.Timestamptz(6)
+
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  course Course?       @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  review CourseReview? @relation(fields: [reviewId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId])
+  @@map("notifications")
+}
