@@ -762,4 +762,5 @@ No beta, RC or `next`-tagged versions are used.
   that pg 9 will remove the queueing. Before upgrading `pg` to 9, run those
   queries sequentially.
 #   B E  
+ #   B E  
  
