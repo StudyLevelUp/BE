@@ -27,13 +27,14 @@ interface AttemptResult {
 describe('Student learning flows', () => {
   let t: TestApp;
   let s: Scenario;
+  let admin: Actor;
   let course: PublishedCourse;
   let lessonId: string;
 
   beforeAll(async () => {
     t = await createTestApp();
     s = new Scenario(t);
-    const admin = await s.admin();
+    admin = await s.admin();
     course = await s.publishedCourse(admin);
     lessonId = course.lessonIds[0] ?? '';
   });
@@ -126,6 +127,34 @@ describe('Student learning flows', () => {
       .get(`/student/courses/${course.courseId}/progress`, { token: student.token })
       .expect(200);
     expect(bodyOf<{ completedAt: string | null }>(res).completedAt).not.toBeNull();
+  });
+
+  it('report a lesson and a quiz question -> the team sees them with their course', async () => {
+    const student = await s.student();
+    await s.enrol(student, course.courseId);
+    const [quizQuestionId] = [...course.answerKey.keys()];
+    const reportIds: string[] = [];
+    for (const target of [{ lessonId }, { quizQuestionId }]) {
+      const res = await s.http
+        .post('/student/reports', {
+          token: student.token,
+          body: { ...target, category: 'CONTENT_ERROR', description: 'The working skips a step.' },
+        })
+        .expect(201);
+      reportIds.push(bodyOf<{ id: string }>(res).id);
+    }
+
+    const res = await s.http
+      .get('/backoffice/reports?status=OPEN&pageSize=100', { token: admin.token })
+      .expect(200);
+    const listed = bodyOf<{ items: { id: string; course: { id: string; title: string } }[] }>(
+      res,
+    ).items.filter((item) => reportIds.includes(item.id));
+    expect(listed).toHaveLength(2);
+    for (const report of listed) {
+      expect(report.course.id).toBe(course.courseId);
+      expect(report.course.title).toEqual(expect.any(String));
+    }
   });
 
   it('hides lessons of a course the student is not enrolled in', async () => {

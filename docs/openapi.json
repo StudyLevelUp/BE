@@ -12173,7 +12173,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CourseReportDto"
+                        "$ref": "#/components/schemas/BackofficeReportDto"
                       }
                     },
                     "meta": {
@@ -12246,7 +12246,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CourseReportDto"
+                  "$ref": "#/components/schemas/BackofficeReportDto"
                 }
               }
             }
@@ -19004,9 +19004,37 @@
           "tutorApprovalStatus"
         ]
       },
+      "BackofficeCourseTutorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "approvalStatus": {
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "SUSPENDED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "approvalStatus"
+        ]
+      },
       "BackofficeCourseDto": {
         "type": "object",
         "properties": {
+          "tutor": {
+            "$ref": "#/components/schemas/BackofficeCourseTutorDto"
+          },
           "course": {
             "$ref": "#/components/schemas/TutorCourseDto"
           },
@@ -19024,6 +19052,7 @@
           }
         },
         "required": [
+          "tutor",
           "course",
           "readiness",
           "curriculum",
@@ -19120,6 +19149,77 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "BackofficeReportCourseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "BackofficeReportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "category": {
+            "enum": [
+              "WRONG_ANSWER",
+              "VIDEO_ISSUE",
+              "CONTENT_ERROR",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "OPEN",
+              "IN_REVIEW",
+              "RESOLVED",
+              "DISMISSED"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "target": {
+            "$ref": "#/components/schemas/ReportTargetDto"
+          },
+          "course": {
+            "$ref": "#/components/schemas/BackofficeReportCourseDto"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "description",
+          "status",
+          "createdAt",
+          "resolvedAt",
+          "target",
+          "course"
         ]
       },
       "UpdateReportStatusDto": {

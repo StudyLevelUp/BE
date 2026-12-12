@@ -27,7 +27,6 @@ import { ParseBigIntIdPipe } from '../../common/pipes/parse-bigint-id.pipe';
 import { SerializationGroup } from '../../common/serialization/serialization';
 import { TutorInviteResponseDto } from '../auth/dto/auth-response.dto';
 import { TutorCourseDto } from '../courses/dto/course.dto';
-import { CourseReportDto } from '../insights/dto/insights.dto';
 import { PlaybackDto } from '../media/dto/playback.dto';
 import { QualificationDto } from '../qualifications/dto/qualification.dto';
 import { BackofficeCoursesService } from './backoffice-courses.service';
@@ -36,6 +35,7 @@ import { BackofficeTutorsService } from './backoffice-tutors.service';
 import {
   BackofficeCourseDto,
   BackofficeFeedbackDto,
+  BackofficeReportDto,
   BackofficeReportQueryDto,
   BackofficeReviewDto,
   BackofficeReviewQueryDto,
@@ -229,20 +229,20 @@ export class BackofficeModerationController {
   @Get('reports')
   @AdminRoute(Permission.ReportManage)
   @ApiOperation({ summary: 'Problem reports from students, newest first' })
-  @ApiPageResponse(CourseReportDto)
-  reports(@Query() query: BackofficeReportQueryDto): Promise<PageDto<CourseReportDto>> {
+  @ApiPageResponse(BackofficeReportDto)
+  reports(@Query() query: BackofficeReportQueryDto): Promise<PageDto<BackofficeReportDto>> {
     return this.moderation.reports(query);
   }
 
   @Patch('reports/:reportId')
   @AdminRoute(Permission.ReportManage)
   @ApiOperation({ summary: 'Change the status of a report' })
-  @ApiOkResponse({ type: CourseReportDto })
+  @ApiOkResponse({ type: BackofficeReportDto })
   setReportStatus(
     @CurrentUser('id') adminId: bigint,
     @Param('reportId', ParseBigIntIdPipe) reportId: bigint,
     @Body() dto: UpdateReportStatusDto,
-  ): Promise<CourseReportDto> {
+  ): Promise<BackofficeReportDto> {
     return this.moderation.setReportStatus(adminId, reportId, dto.status);
   }
 

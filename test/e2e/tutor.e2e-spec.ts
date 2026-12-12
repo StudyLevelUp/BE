@@ -68,6 +68,13 @@ describe('Tutor flows', () => {
     res = await s.http.get('/backoffice/course-submissions?pageSize=100', { token: admin.token });
     const queue = bodyOf<{ items: { courseId: string }[] }>(res).items;
     expect(queue.map((item) => item.courseId)).toContain(courseId);
+
+    // The review page says whose course it is.
+    res = await s.http.get(`/backoffice/courses/${courseId}`, { token: admin.token }).expect(200);
+    expect(bodyOf<{ tutor: { id: string; approvalStatus: string } }>(res).tutor).toMatchObject({
+      id: tutor.id,
+      approvalStatus: 'APPROVED',
+    });
   });
 
   it("answers 404 when a tutor edits another tutor's course", async () => {
