@@ -18375,6 +18375,15 @@
             "type": "number",
             "nullable": true,
             "description": "Passed attempts / submitted attempts"
+          },
+          "scoreDistribution": {
+            "minItems": 10,
+            "maxItems": 10,
+            "description": "Submitted attempts by score: [0-9%, 10-19%, …, 80-89%, 90-100%] (T-INS-03 chart)",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           }
         },
         "required": [
@@ -18386,7 +18395,8 @@
           "studentCount",
           "studentsPassed",
           "averageScorePercent",
-          "passRatePercent"
+          "passRatePercent",
+          "scoreDistribution"
         ]
       },
       "CourseInsightsDto": {
