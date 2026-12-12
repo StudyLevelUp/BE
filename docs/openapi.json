@@ -813,6 +813,20 @@
         "operationId": "AuthController_refresh_v1",
         "parameters": [
           {
+            "name": "x-app",
+            "in": "header",
+            "description": "Which web app is calling, so the API uses the refresh cookie of that app. Required when several apps are signed in on one browser.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "student",
+                "tutor",
+                "backoffice"
+              ]
+            }
+          },
+          {
             "name": "x-client-type",
             "in": "header",
             "description": "Send \"mobile\" to also receive/send the refresh token in the body",
@@ -879,6 +893,20 @@
       "post": {
         "operationId": "AuthController_logout_v1",
         "parameters": [
+          {
+            "name": "x-app",
+            "in": "header",
+            "description": "Which web app is calling, so the API uses the refresh cookie of that app. Required when several apps are signed in on one browser.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "student",
+                "tutor",
+                "backoffice"
+              ]
+            }
+          },
           {
             "name": "x-client-type",
             "in": "header",
@@ -12351,7 +12379,8 @@
       "refresh-cookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "al_refresh"
+        "name": "al_refresh_student",
+        "description": "One cookie per app: al_refresh_student, al_refresh_tutor, al_refresh_admin. Send the X-App header to choose."
       }
     },
     "schemas": {

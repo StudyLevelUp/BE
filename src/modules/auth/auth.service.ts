@@ -188,8 +188,12 @@ export class AuthService {
   }
 
   /** POST /auth/refresh: rotation with reuse detection. */
-  async refresh(rawRefreshToken: string, meta: ClientMeta): Promise<IssuedTokens> {
-    const outcome = await this.sessions.rotate(rawRefreshToken, meta);
+  async refresh(
+    rawRefreshToken: string,
+    meta: ClientMeta,
+    expectedRole: UserRole | null = null,
+  ): Promise<IssuedTokens> {
+    const outcome = await this.sessions.rotate(rawRefreshToken, meta, expectedRole);
     switch (outcome.kind) {
       case 'rotated':
         return outcome.tokens;

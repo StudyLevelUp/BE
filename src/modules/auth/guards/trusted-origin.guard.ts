@@ -40,7 +40,7 @@ export class TrustedOriginGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<Request>();
-    if (this.cookies.isMobileClient(req) || !this.cookies.readRefreshCookie(req)) return true;
+    if (this.cookies.isMobileClient(req) || !this.cookies.hasRefreshCookie(req)) return true;
 
     const origin = requestOrigin(req);
     if (!origin || !this.allowed.has(origin)) {
