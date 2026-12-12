@@ -5,7 +5,6 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
 import type { EnrolmentContext } from '../../common/authorization/auth-user';
@@ -17,7 +16,6 @@ import { CreateReviewDto, MyReviewDto, MyReviewStateDto, UpdateReviewDto } from 
 import { ReviewsService } from './reviews.service';
 
 @ApiTags('Student: reviews')
-@ApiParam({ name: 'courseId', type: String })
 @Controller('student/courses/:courseId/review')
 export class ReviewsController {
   constructor(private readonly reviews: ReviewsService) {}
