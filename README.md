@@ -249,7 +249,8 @@ Rules worth knowing:
   answers `400 AUTH_APP_REQUIRED` when several are. A session refreshed through
   the wrong app is refused (`401 AUTH_REFRESH_TOKEN_INVALID`).
 - In development the apps should run on the origins in `CORS_ORIGINS`
-  (`http://localhost:5173` student, `http://localhost:5174` tutor). Use a dev
+  (`http://localhost:5173` student, `http://localhost:5174` tutor,
+  `http://localhost:5175` admin). Use a dev
   proxy or the same host so the cookie is first-party.
 
 ### 5.3 Mobile or other non-browser clients
@@ -690,7 +691,7 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | Method | Path | Access · permission | Spec ID | Purpose |
 |---|---|---|---|---|
 | GET | `/api/v1/backoffice/course-submissions` | Admin · `course:review` | T-PUB-03, §8.6 | Courses waiting for review, oldest first |
-| GET | `/api/v1/backoffice/courses/:courseId` | Admin · `course:review` | T-PUB-03, §8.6 | A course with its checklist, curriculum and submission history |
+| GET | `/api/v1/backoffice/courses/:courseId` | Admin · `course:review` | T-PUB-03, §8.6 | A course with its tutor, checklist, curriculum and submission history |
 | POST | `/api/v1/backoffice/courses/:courseId/decision` | Admin · `course:review`, `course:publish` | T-PUB-03 | Approve and publish, request changes, or reject |
 | GET | `/api/v1/backoffice/videos/:videoId/playback` | Admin · `course:review` | T-PUB-03, §8.6 | Watch a processed video while reviewing a course |
 
@@ -701,7 +702,7 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | GET | `/api/v1/backoffice/reviews` | Admin · `review:moderate` | §8.6 | Reviews, newest first; filter by hidden or course |
 | POST | `/api/v1/backoffice/reviews/:reviewId/hide` | Admin · `review:moderate` | §8.6 | Hide a review from everyone; the rating summary is recomputed |
 | POST | `/api/v1/backoffice/reviews/:reviewId/unhide` | Admin · `review:moderate` | §8.6 | Show a hidden review again |
-| GET | `/api/v1/backoffice/reports` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Problem reports from students, newest first |
+| GET | `/api/v1/backoffice/reports` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Problem reports from students with their course, newest first |
 | PATCH | `/api/v1/backoffice/reports/:reportId` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Change the status of a report |
 | GET | `/api/v1/backoffice/feedback` | Admin · `report:manage` | S-RAT-06 | Pilot feedback (S-RAT-06), newest first; sender shown by role only |
 

@@ -77,12 +77,22 @@ export class BackofficeCoursesService {
 
   async detail(courseId: bigint): Promise<BackofficeCourseDto> {
     const course = await this.courses.get(courseId);
-    const [readiness, curriculum, submissions] = await Promise.all([
+    const [readiness, curriculum, submissions, owner] = await Promise.all([
       this.publishing.readiness(courseId),
       this.curriculum.tree(courseId),
       this.publishing.submissions(courseId),
+      this.prisma.course.findUniqueOrThrow({
+        where: { id: courseId },
+        select: { tutor: { select: { id: true, displayName: true, approvalStatus: true } } },
+      }),
     ]);
-    return toDto(BackofficeCourseDto, { course, readiness, curriculum, submissions });
+    return toDto(BackofficeCourseDto, {
+      tutor: owner.tutor,
+      course,
+      readiness,
+      curriculum,
+      submissions,
+    });
   }
 
   /** Approve (publish), request changes or reject, with the comment the tutor sees. */
