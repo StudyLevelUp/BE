@@ -1,0 +1,10 @@
+# Every text file is stored and checked out with LF line endings, whatever the
+# developer's OS or core.autocrlf setting, so Prettier/ESLint agree everywhere.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.pdf binary
+*.ico binary
