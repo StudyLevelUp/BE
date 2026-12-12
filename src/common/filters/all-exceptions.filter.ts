@@ -12,6 +12,7 @@ import { Prisma } from '../../generated/prisma/client';
 import type { AppExceptionBody } from '../errors/app.exception';
 import { AppException } from '../errors/app.exception';
 import { ErrorCode } from '../errors/error-codes';
+import { loggablePath } from '../logging/logger.config';
 
 interface ErrorPayload {
   statusCode: number;
@@ -138,7 +139,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (payload.statusCode >= 500) {
       this.logger.error(
-        { err: exception, path: req.path, method: req.method },
+        { err: exception, path: loggablePath(req.path), method: req.method },
         exception instanceof Error ? exception.message : 'Unhandled error',
       );
     }
