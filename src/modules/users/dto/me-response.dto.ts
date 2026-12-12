@@ -6,12 +6,12 @@ import {
   UiLanguage,
   UserRole,
 } from '../../../generated/prisma/enums';
+import { ExposeId } from '../../../common/serialization/expose';
 import { SerializationGroup } from '../../../common/serialization/serialization';
 
 /** The signed-in account (GET /auth/me and every auth response). */
 export class MeResponseDto {
-  @ApiProperty({ example: '42', description: 'User id (decimal string)' })
-  @Expose()
+  @ExposeId('User id (decimal string)')
   id!: bigint;
 
   @ApiProperty({ enum: UserRole })
