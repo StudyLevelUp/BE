@@ -3,7 +3,7 @@ import { ExecutionContext, SetMetadata } from '@nestjs/common';
 import { seconds, type ThrottlerModuleOptions } from '@nestjs/throttler';
 import type { Request } from 'express';
 import type { AppConfig } from '../../config/app-config';
-import { REFRESH_COOKIE_NAME } from '../../modules/auth/auth.constants';
+import { REFRESH_COOKIE_NAMES } from '../../modules/auth/auth.constants';
 
 export const THROTTLER_DEFAULT = 'default';
 /** Credentials, resets, refresh: 5/min per IP + account identifier. */
@@ -52,7 +52,9 @@ function authSubject(req: Request): string {
     bodyString(body, 'refreshToken');
   if (identifier) return shortHash(identifier.trim().toLowerCase());
   const cookies = req.cookies as Record<string, string | undefined> | undefined;
-  const refreshCookie = cookies?.[REFRESH_COOKIE_NAME];
+  const refreshCookie = Object.values(REFRESH_COOKIE_NAMES)
+    .map((name) => cookies?.[name])
+    .find((value) => value !== undefined && value.length > 0);
   if (refreshCookie) return shortHash(refreshCookie);
   return 'anon';
 }

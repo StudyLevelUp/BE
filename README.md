@@ -193,7 +193,7 @@ a checkout with `DATABASE_URL` pointing at the target database.
 | Token | Lifetime | Where it lives | Used for |
 |---|---|---|---|
 | **Access token** (JWT) | 15 minutes (`JWT_ACCESS_TTL`) | Memory in the app (not `localStorage`) | `Authorization: Bearer <token>` on every API call |
-| **Refresh token** (opaque) | 1 day, or 30 days with "stay logged in" (`rememberMe: true`) | Browser: `httpOnly` cookie `al_refresh` (path `/api/v1/auth`). Mobile: response body | `POST /auth/refresh` only |
+| **Refresh token** (opaque) | 1 day, or 30 days with "stay logged in" (`rememberMe: true`) | Browser: one `httpOnly` cookie per app, `al_refresh_student` / `al_refresh_tutor` / `al_refresh_admin` (path `/api/v1/auth`); web apps send `X-App: student\|tutor\|backoffice` on `/auth/refresh` and `/auth/logout`. Mobile: response body | `POST /auth/refresh` only |
 
 Every login-type response (`register`, `login`, `accept-invite`, `refresh`)
 returns the same body:
@@ -241,6 +241,12 @@ Rules worth knowing:
 - **CSRF.** `refresh` and `logout` with the cookie are accepted only from an
   origin in `CORS_ORIGINS` (`403 AUTH_ORIGIN_REJECTED` otherwise). The cookie
   is `SameSite=Strict` by default.
+- **One cookie per app.** Each login sets its own cookie (`al_refresh_student`,
+  `al_refresh_tutor`, `al_refresh_admin`), so the apps can be signed in side by
+  side in one browser. Send `X-App: student`, `tutor` or `backoffice` on
+  `refresh` and `logout`; without it the API uses the only cookie present, or
+  answers `400 AUTH_APP_REQUIRED` when several are. A session refreshed through
+  the wrong app is refused (`401 AUTH_REFRESH_TOKEN_INVALID`).
 - In development the apps should run on the origins in `CORS_ORIGINS`
   (`http://localhost:5173` student, `http://localhost:5174` tutor). Use a dev
   proxy or the same host so the cookie is first-party.
@@ -761,6 +767,3 @@ No beta, RC or `next`-tagged versions are used.
   transaction's connection, which is correct but logs a deprecation warning
   that pg 9 will remove the queueing. Before upgrading `pg` to 9, run those
   queries sequentially.
-#   B E  
- #   B E  
- 

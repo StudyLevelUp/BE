@@ -4,6 +4,7 @@ import request, { type Response, type Test } from 'supertest';
 export const API = '/api/v1';
 /** An allow-listed app origin (CORS_ORIGINS in setup-env.ts). */
 export const STUDENT_APP_ORIGIN = 'http://localhost:5173';
+export const TUTOR_APP_ORIGIN = 'http://localhost:5174';
 export const MOBILE = { 'X-Client-Type': 'mobile' } as const;
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -65,7 +66,7 @@ export function refreshCookie(res: Response): string | undefined {
   const header: unknown = res.headers['set-cookie'];
   const cookies = Array.isArray(header) ? header.filter((c) => typeof c === 'string') : [];
   for (const cookie of cookies) {
-    const match = /^al_refresh=([^;]*)/.exec(cookie);
+    const match = /^al_refresh_[a-z]+=([^;]*)/.exec(cookie);
     if (match?.[1]) return decodeURIComponent(match[1]);
   }
   return undefined;

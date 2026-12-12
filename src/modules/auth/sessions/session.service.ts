@@ -35,6 +35,8 @@ export interface IssuedTokens {
   /** Refresh-token family id; the `sid` claim. */
   sessionId: string;
   userId: bigint;
+  /** Role of the signed-in user: picks the app's refresh cookie. */
+  role: UserRole;
 }
 
 export type RefreshOutcome =
@@ -116,7 +118,11 @@ export class SessionService {
    * two parallel refreshes are serialised; the second one sees the first's
    * rotation and is handled by the grace rule.
    */
-  async rotate(rawRefreshToken: string, meta: ClientMeta): Promise<RefreshOutcome> {
+  async rotate(
+    rawRefreshToken: string,
+    meta: ClientMeta,
+    expectedRole: UserRole | null = null,
+  ): Promise<RefreshOutcome> {
     const tokenHash = this.hashRefreshToken(rawRefreshToken);
     const now = new Date();
 
@@ -152,6 +158,11 @@ export class SessionService {
       }
 
       const principal = await this.loadActivePrincipal(tx, row.user_id);
+      // A token presented to another app (e.g. a tutor's session on the
+      // Student App) is refused without touching the session.
+      if (principal && expectedRole && principal.role !== expectedRole) {
+        return { kind: 'invalid' };
+      }
       if (!principal) {
         await tx.userSession.updateMany({
           where: { familyId: row.family_id, revokedAt: null },
@@ -305,6 +316,7 @@ export class SessionService {
       persistent,
       sessionId: familyId,
       userId: principal.id,
+      role: principal.role,
     };
   }
 }
