@@ -56,6 +56,8 @@ export interface AppConfig {
   };
   storage: {
     endpoint: string | undefined;
+    /** Endpoint in presigned URLs for browsers (S3_PUBLIC_ENDPOINT, else endpoint). */
+    publicEndpoint: string | undefined;
     region: string;
     bucket: string;
     accessKeyId: string;
@@ -140,6 +142,7 @@ export function buildAppConfig(env: EnvironmentVariables): AppConfig {
     },
     storage: {
       endpoint: env.S3_ENDPOINT,
+      publicEndpoint: env.S3_PUBLIC_ENDPOINT ?? env.S3_ENDPOINT,
       region: env.S3_REGION,
       bucket: env.S3_BUCKET,
       accessKeyId: env.S3_ACCESS_KEY_ID,

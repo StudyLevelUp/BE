@@ -178,8 +178,9 @@ docker compose --profile app up -d --build
   dependencies only and runs as the unprivileged `node` user.
 - On start it runs `prisma migrate deploy`, then `node dist/main.js`.
 - A container `HEALTHCHECK` calls `GET /health`.
-- In the compose `app` profile, presigned storage URLs carry the host `minio`.
-  Add `127.0.0.1 minio` to your hosts file so the browser can reach them.
+- In the compose `app` profile the API reaches MinIO as `http://minio:9000`,
+  and `S3_PUBLIC_ENDPOINT=http://localhost:9000` puts the browser-reachable
+  host into presigned URLs (downloads, HLS segments, upload parts).
 
 The seed script is a development tool (it needs dev dependencies). Run it from
 a checkout with `DATABASE_URL` pointing at the target database.
