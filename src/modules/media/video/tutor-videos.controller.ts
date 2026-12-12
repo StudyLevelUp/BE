@@ -22,6 +22,7 @@ import { CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { TutorCourseRoute, TutorRoute } from '../../../common/decorators/route.decorators';
 import { ErrorResponseDto } from '../../../common/dto/error-response.dto';
 import { ParseBigIntIdPipe } from '../../../common/pipes/parse-bigint-id.pipe';
+import { PlaybackDto } from '../dto/playback.dto';
 import {
   CompleteVideoUploadDto,
   InitiateVideoUploadDto,
@@ -112,5 +113,16 @@ export class TutorVideosController {
   @ApiOkResponse({ type: VideoStatusDto })
   status(@Param('videoId', ParseBigIntIdPipe) videoId: bigint): Promise<VideoStatusDto> {
     return this.library.status(videoId);
+  }
+
+  @Get('videos/:videoId/playback')
+  @TutorCourseRoute({ resource: 'video', param: 'videoId', permissions: media })
+  @ApiOperation({
+    summary: 'Watch my processed video, e.g. to place chapter marks (T-VID-04)',
+  })
+  @ApiOkResponse({ type: PlaybackDto })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'VIDEO_NOT_READY' })
+  playback(@Param('videoId', ParseBigIntIdPipe) videoId: bigint): Promise<PlaybackDto> {
+    return this.library.tutorPlayback(videoId);
   }
 }

@@ -484,6 +484,83 @@
         ]
       }
     },
+    "/api/v1/tutor/videos/{videoId}/playback": {
+      "get": {
+        "operationId": "TutorVideosController_playback_v1",
+        "parameters": [
+          {
+            "name": "videoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VIDEO_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Watch my processed video, e.g. to place chapter marks (T-VID-04)",
+        "tags": [
+          "Tutor: video uploads"
+        ]
+      }
+    },
     "/api/v1/media/video-webhook": {
       "post": {
         "description": "For the processing pipeline, not the apps. Sign `<timestamp>.<raw body>` with HMAC-SHA-256 and VIDEO_WEBHOOK_SECRET; send `x-signature: sha256=<hex>` and `x-signature-timestamp: <unix seconds>` (±300 s). Output keys must be under `videos/<videoId>/`. Idempotent.",
@@ -12711,6 +12788,54 @@
           "updatedAt"
         ]
       },
+      "PlaybackDto": {
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "example": "42",
+            "description": "Video id"
+          },
+          "manifestUrl": {
+            "type": "string",
+            "example": "https://api.example.lk/api/v1/media/playback/eyJ.../master.m3u8",
+            "description": "Give this URL to hls.js (or the native player on Safari). No auth header needed."
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "After this time, request a new playback URL"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "nullable": true
+          },
+          "qualities": {
+            "example": [
+              "360p",
+              "720p"
+            ],
+            "description": "Quality variants in the master playlist (S-PLY-13)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Poster image (signed URL)"
+          }
+        },
+        "required": [
+          "videoId",
+          "manifestUrl",
+          "expiresAt",
+          "durationSeconds",
+          "qualities",
+          "thumbnailUrl"
+        ]
+      },
       "WebhookRenditionDto": {
         "type": "object",
         "properties": {
@@ -13420,54 +13545,6 @@
           "ratingCount",
           "lessonCount",
           "totalDurationSeconds"
-        ]
-      },
-      "PlaybackDto": {
-        "type": "object",
-        "properties": {
-          "videoId": {
-            "type": "string",
-            "example": "42",
-            "description": "Video id"
-          },
-          "manifestUrl": {
-            "type": "string",
-            "example": "https://api.example.lk/api/v1/media/playback/eyJ.../master.m3u8",
-            "description": "Give this URL to hls.js (or the native player on Safari). No auth header needed."
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "description": "After this time, request a new playback URL"
-          },
-          "durationSeconds": {
-            "type": "number",
-            "nullable": true
-          },
-          "qualities": {
-            "example": [
-              "360p",
-              "720p"
-            ],
-            "description": "Quality variants in the master playlist (S-PLY-13)",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "thumbnailUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "Poster image (signed URL)"
-          }
-        },
-        "required": [
-          "videoId",
-          "manifestUrl",
-          "expiresAt",
-          "durationSeconds",
-          "qualities",
-          "thumbnailUrl"
         ]
       },
       "PublicQualificationDto": {
