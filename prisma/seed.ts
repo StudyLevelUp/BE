@@ -10,9 +10,11 @@
  * needs one to be publishable, and a practice quiz); 3 students with
  * enrolments, progress, quiz attempts and reviews; motivational quotes.
  *
- * Seeded videos are database rows only: no media files exist in storage, so
- * their playlists return 404. Upload a real video through the tutor flow to
- * test playback.
+ * Seeded videos are database rows only. Run scripts/dev/demo-videos.sh to put
+ * test-pattern HLS in storage for them, or upload a real video through the
+ * tutor flow.
+ *
+ * Formulas are plain Unicode text (m s⁻², ½at²): the pilot has no LaTeX.
  *
  * The seed is for an empty database and refuses to run twice. Start over
  * with `npx prisma migrate reset` (which re-runs it).
@@ -211,7 +213,7 @@ const PHYSICS_COURSE: CourseSeed = {
                 {
                   year: 2019,
                   number: 3,
-                  text: 'නිශ්චලතාවයෙන් ආරම්භ වන වස්තුවක් $2\\,\\mathrm{m\\,s^{-2}}$ ත්වරණයෙන් $5\\,\\mathrm{s}$ චලනය වේ. ගමන් කළ දුර කොපමණද?',
+                  text: 'නිශ්චලතාවයෙන් ආරම්භ වන වස්තුවක් 2 m s⁻² ත්වරණයෙන් 5 s චලනය වේ. ගමන් කළ දුර කොපමණද?',
                   syllabusCode: '2.1',
                   chapter: 2,
                 },
@@ -219,7 +221,7 @@ const PHYSICS_COURSE: CourseSeed = {
             },
             {
               title: 'Lesson 2: චලිත සමීකරණ',
-              description: '$v = u + at$, $s = ut + \\tfrac{1}{2}at^2$, $v^2 = u^2 + 2as$.',
+              description: 'v = u + at, s = ut + ½at², v² = u² + 2as.',
               durationSeconds: 1500,
               chapters: [
                 { startSeconds: 0, title: 'සමීකරණ ව්‍යුත්පන්නය' },
@@ -229,7 +231,7 @@ const PHYSICS_COURSE: CourseSeed = {
                 {
                   year: 2021,
                   number: 5,
-                  text: 'සිරස්ව ඉහළට විසි කරන ලද බෝලයක් $3\\,\\mathrm{s}$ කින් නැවත අතට පැමිණේ. ආරම්භක ප්‍රවේගය සොයන්න. ($g = 10\\,\\mathrm{m\\,s^{-2}}$)',
+                  text: 'සිරස්ව ඉහළට විසි කරන ලද බෝලයක් 3 s කින් නැවත අතට පැමිණේ. ආරම්භක ප්‍රවේගය සොයන්න. (g = 10 m s⁻²)',
                   syllabusCode: '2.1',
                   chapter: 1,
                 },
@@ -250,7 +252,7 @@ const PHYSICS_COURSE: CourseSeed = {
           lessons: [
             {
               title: 'Lesson 3: බලය සහ ත්වරණය',
-              description: '$F = ma$ සහ නිදහස් වස්තු රූප සටහන්.',
+              description: 'F = ma සහ නිදහස් වස්තු රූප සටහන්.',
               durationSeconds: 1680,
               chapters: [
                 { startSeconds: 0, title: 'නිදහස් වස්තු රූප සටහන්', syllabusCode: '2.2' },
@@ -260,7 +262,7 @@ const PHYSICS_COURSE: CourseSeed = {
                 {
                   year: 2020,
                   number: 7,
-                  text: '$4\\,\\mathrm{kg}$ ස්කන්ධයක් මත $20\\,\\mathrm{N}$ බලයක් ක්‍රියා කරයි. ත්වරණය සොයන්න.',
+                  text: '4 kg ස්කන්ධයක් මත 20 N බලයක් ක්‍රියා කරයි. ත්වරණය සොයන්න.',
                   syllabusCode: '2.2',
                   chapter: 1,
                 },
@@ -304,7 +306,7 @@ const MATHS_COURSE: CourseSeed = {
           lessons: [
             {
               title: 'Lesson 1: සීමාවක අර්ථය',
-              description: '$\\lim_{x \\to a} f(x)$ යනු කුමක්ද?',
+              description: 'lim(x→a) f(x) යනු කුමක්ද?',
               durationSeconds: 1320,
               isFreePreview: true,
               chapters: [
@@ -315,7 +317,7 @@ const MATHS_COURSE: CourseSeed = {
                 {
                   year: 2022,
                   number: 1,
-                  text: '$\\lim_{x \\to 0} \\dfrac{\\sin 3x}{x}$ සොයන්න.',
+                  text: 'lim(x→0) (sin 3x)/x සොයන්න.',
                   syllabusCode: '1.2',
                   chapter: 1,
                 },
@@ -345,7 +347,7 @@ const MATHS_COURSE: CourseSeed = {
                 {
                   year: 2023,
                   number: 12,
-                  text: '$y = x^3 - 3x$ හි ස්ථාවර ලක්ෂ්‍ය සොයා ඒවායේ ස්වභාවය නිර්ණය කරන්න.',
+                  text: 'y = x³ - 3x හි ස්ථාවර ලක්ෂ්‍ය සොයා ඒවායේ ස්වභාවය නිර්ණය කරන්න.',
                   syllabusCode: '2.2',
                   chapter: 1,
                 },
@@ -370,24 +372,24 @@ interface McqSeed {
 const PHYSICS_QUIZ: McqSeed[] = [
   {
     text: 'ප්‍රවේගයේ SI ඒකකය කුමක්ද?',
-    options: ['$\\mathrm{m\\,s^{-1}}$', '$\\mathrm{m\\,s^{-2}}$', '$\\mathrm{N}$', '$\\mathrm{J}$'],
+    options: ['m s⁻¹', 'm s⁻²', 'N', 'J'],
     correct: 0,
   },
   {
-    text: '$v = u + at$ හි $a$ යනු කුමක්ද?',
+    text: 'v = u + at හි a යනු කුමක්ද?',
     options: ['විස්ථාපනය', 'ත්වරණය', 'කාලය', 'ස්කන්ධය'],
     correct: 1,
   },
   {
-    text: 'නිශ්චලතාවයෙන් $2\\,\\mathrm{m\\,s^{-2}}$ කින් ත්වරණය වන වස්තුවක $3\\,\\mathrm{s}$ පසු ප්‍රවේගය?',
+    text: 'නිශ්චලතාවයෙන් 2 m s⁻² කින් ත්වරණය වන වස්තුවක 3 s පසු ප්‍රවේගය?',
     options: [
-      '$3\\,\\mathrm{m\\,s^{-1}}$',
-      '$5\\,\\mathrm{m\\,s^{-1}}$',
-      '$6\\,\\mathrm{m\\,s^{-1}}$',
-      '$9\\,\\mathrm{m\\,s^{-1}}$',
+      '3 m s⁻¹',
+      '5 m s⁻¹',
+      '6 m s⁻¹',
+      '9 m s⁻¹',
     ],
     correct: 2,
-    explanation: '$v = 0 + 2 \\times 3 = 6$',
+    explanation: 'v = 0 + 2 × 3 = 6',
   },
   {
     text: 'ප්‍රවේග-කාල ප්‍රස්තාරයක අනුක්‍රමණයෙන් ලැබෙන්නේ?',
@@ -401,26 +403,26 @@ const PHYSICS_QUIZ: McqSeed[] = [
   },
   {
     text: 'නිව්ටන්ගේ දෙවන නියමය:',
-    options: ['$F = mv$', '$F = ma$', '$F = m/a$', '$F = mgh$'],
+    options: ['F = mv', 'F = ma', 'F = m/a', 'F = mgh'],
     correct: 1,
   },
   {
-    text: '$5\\,\\mathrm{kg}$ ස්කන්ධයක් මත $10\\,\\mathrm{N}$ බලයක් ක්‍රියා කරයි. ත්වරණය?',
+    text: '5 kg ස්කන්ධයක් මත 10 N බලයක් ක්‍රියා කරයි. ත්වරණය?',
     options: [
-      '$0.5\\,\\mathrm{m\\,s^{-2}}$',
-      '$2\\,\\mathrm{m\\,s^{-2}}$',
-      '$5\\,\\mathrm{m\\,s^{-2}}$',
-      '$50\\,\\mathrm{m\\,s^{-2}}$',
+      '0.5 m s⁻²',
+      '2 m s⁻²',
+      '5 m s⁻²',
+      '50 m s⁻²',
     ],
     correct: 1,
   },
   {
     text: 'ගම්‍යතාවයේ ඒකකය:',
     options: [
-      '$\\mathrm{kg\\,m\\,s^{-1}}$',
-      '$\\mathrm{kg\\,m\\,s^{-2}}$',
-      '$\\mathrm{N\\,m}$',
-      '$\\mathrm{J\\,s^{-1}}$',
+      'kg m s⁻¹',
+      'kg m s⁻²',
+      'N m',
+      'J s⁻¹',
     ],
     correct: 0,
   },
@@ -437,25 +439,25 @@ const PHYSICS_QUIZ: McqSeed[] = [
 ];
 
 const MATHS_QUIZ: McqSeed[] = [
-  { text: '$\\dfrac{d}{dx}(x^2)$ = ?', options: ['$x$', '$2x$', '$x^2$', '$2$'], correct: 1 },
+  { text: 'd/dx (x²) = ?', options: ['x', '2x', 'x²', '2'], correct: 1 },
   {
-    text: '$\\lim_{x \\to 0} \\dfrac{\\sin x}{x}$ = ?',
-    options: ['$0$', '$1$', '$\\infty$', 'නොපවතී'],
+    text: 'lim(x→0) (sin x)/x = ?',
+    options: ['0', '1', '∞', 'නොපවතී'],
     correct: 1,
   },
   {
-    text: '$\\dfrac{d}{dx}(\\sin x)$ = ?',
-    options: ['$\\cos x$', '$-\\cos x$', '$\\sin x$', '$-\\sin x$'],
+    text: 'd/dx (sin x) = ?',
+    options: ['cos x', '-cos x', 'sin x', '-sin x'],
     correct: 0,
   },
   {
-    text: "$f'(a) = 0$ සහ $f''(a) > 0$ නම් $a$ හිදී?",
+    text: "f'(a) = 0 සහ f''(a) > 0 නම් a හිදී?",
     options: ['උපරිමයක්', 'අවමයක්', 'නතිවර්තන ලක්ෂ්‍යයක්', 'කිව නොහැක'],
     correct: 1,
   },
   {
-    text: '$\\dfrac{d}{dx}(e^{2x})$ = ?',
-    options: ['$e^{2x}$', '$2e^{2x}$', '$2xe^{2x}$', '$e^{x}$'],
+    text: 'd/dx (e²ˣ) = ?',
+    options: ['e²ˣ', '2e²ˣ', '2xe²ˣ', 'eˣ'],
     correct: 1,
   },
 ];
