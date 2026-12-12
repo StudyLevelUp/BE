@@ -5,6 +5,26 @@ import type { AppConfig } from '../../config/app-config';
 
 export const REQUEST_ID_HEADER = 'x-request-id';
 const SAFE_REQUEST_ID = /^[A-Za-z0-9._-]{8,128}$/;
+/** Playback tokens travel in the URL path (`/media/playback/<token>/...`). */
+const PLAYBACK_TOKEN_IN_PATH = /(\/media\/playback\/)[^/?]+/;
+
+/** Request path without the query string, with playback tokens redacted. */
+export function loggablePath(url: string): string {
+  return (url.split('?')[0] ?? '').replace(PLAYBACK_TOKEN_IN_PATH, '$1[REDACTED]');
+}
+
+/**
+ * pino-pretty is a dev dependency: the production image does not have it, so
+ * the pretty transport is used only when it can be loaded.
+ */
+function prettyTransportAvailable(): boolean {
+  try {
+    require.resolve('pino-pretty');
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Reuses a well-formed incoming X-Request-Id, otherwise generates one. */
 export function resolveRequestId(req: IncomingMessage, res: ServerResponse): string {
@@ -17,7 +37,7 @@ export function resolveRequestId(req: IncomingMessage, res: ServerResponse): str
 
 /**
  * Structured JSON logs. Never logged: credentials, tokens, cookies, request
- * bodies or query strings (signed URLs and playback tokens travel there).
+ * bodies, query strings (signed URLs) or playback tokens (in the path).
  */
 export function buildLoggerParams(app: AppConfig['app']): Params {
   return {
@@ -46,7 +66,7 @@ export function buildLoggerParams(app: AppConfig['app']): Params {
         req: (req: { id: string; method: string; url: string }) => ({
           id: req.id,
           method: req.method,
-          path: req.url.split('?')[0],
+          path: loggablePath(req.url),
         }),
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },
@@ -57,7 +77,7 @@ export function buildLoggerParams(app: AppConfig['app']): Params {
       },
       autoLogging: { ignore: (req) => (req.url ?? '').startsWith('/health') },
       transport:
-        app.nodeEnv === 'development'
+        app.nodeEnv === 'development' && prettyTransportAvailable()
           ? { target: 'pino-pretty', options: { singleLine: true, translateTime: 'SYS:HH:MM:ss' } }
           : undefined,
     },
