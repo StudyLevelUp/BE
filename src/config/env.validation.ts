@@ -292,7 +292,7 @@ export class EnvironmentVariables {
 
   @Transform(toBoolean)
   @IsBoolean()
-  REVIEW_REQUIRES_COMPLETION = false;
+  REVIEW_REQUIRES_COMPLETION = true;
 
   // Rate limiting
   @Transform(toNumber)
