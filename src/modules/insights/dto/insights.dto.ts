@@ -147,7 +147,7 @@ export class HardestQuestionsQueryDto {
   @Matches(/^[1-9][0-9]{0,18}$/)
   quizId?: string;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 10 })
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 50, default: 10 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -156,6 +156,7 @@ export class HardestQuestionsQueryDto {
   limit = 10;
 
   @ApiPropertyOptional({
+    type: Number,
     minimum: 1,
     maximum: 1000,
     default: 5,
