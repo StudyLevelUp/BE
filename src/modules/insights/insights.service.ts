@@ -44,6 +44,9 @@ function ratingStats(row: RatingRow | null): RatingStatsDto {
   };
 }
 
+const SCORE_BUCKETS = 10;
+const emptyDistribution = (): number[] => Array.from({ length: SCORE_BUCKETS }, () => 0);
+
 /** Quizzes of a course: course-level ones and practice quizzes on its lessons. */
 function quizzesOfCourse(courseId: bigint): Prisma.QuizWhereInput {
   return { OR: [{ courseId }, { lesson: { subunit: { unit: { courseId } } } }] };
@@ -118,13 +121,15 @@ export class InsightsService {
       orderBy: [{ isRequired: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, title: true, status: true, isRequired: true, lessonId: true },
     });
-    const [enrolments, openReports, unreplied, quizStats] = await Promise.all([
+    const quizIds = quizzes.map((quiz) => quiz.id);
+    const [enrolments, openReports, unreplied, quizStats, distributions] = await Promise.all([
       this.enrolmentStats([courseId]),
       this.openReportCounts([courseId]),
       this.prisma.courseReview.count({
         where: { hiddenAt: null, enrolment: { courseId }, reply: { is: null } },
       }),
-      this.quizStats(quizzes.map((quiz) => quiz.id)),
+      this.quizStats(quizIds),
+      this.scoreDistributions(quizIds),
     ]);
     return toDto(CourseInsightsDto, {
       courseId: course.id,
@@ -148,6 +153,7 @@ export class InsightsService {
           averageScorePercent:
             stats?.averageScore != null ? Math.round(stats.averageScore * 10) / 10 : null,
           passRatePercent: stats ? percent(stats.passedAttempts, stats.attempts) : null,
+          scoreDistribution: distributions.get(quiz.id) ?? emptyDistribution(),
         };
       }),
     });
@@ -338,6 +344,27 @@ export class InsightsService {
         AND a.submitted_at IS NOT NULL
       GROUP BY a.quiz_id`;
     return new Map(rows.map((row) => [row.quizId, row]));
+  }
+
+  /** Submitted attempts per 10-point score bucket; 100% falls in the last one. */
+  private async scoreDistributions(quizIds: bigint[]): Promise<Map<bigint, number[]>> {
+    if (quizIds.length === 0) return new Map();
+    const rows = await this.prisma.$queryRaw<{ quizId: bigint; bucket: number; count: number }[]>`
+      SELECT a.quiz_id AS "quizId",
+             LEAST(floor(a.score_percent / 10), ${SCORE_BUCKETS - 1})::int AS bucket,
+             count(*)::int AS count
+      FROM quiz_attempts a
+      WHERE a.quiz_id IN (${Prisma.join(quizIds)})
+        AND a.submitted_at IS NOT NULL
+        AND a.score_percent IS NOT NULL
+      GROUP BY 1, 2`;
+    const result = new Map<bigint, number[]>();
+    for (const row of rows) {
+      const buckets = result.get(row.quizId) ?? emptyDistribution();
+      buckets[row.bucket] = row.count;
+      result.set(row.quizId, buckets);
+    }
+    return result;
   }
 
   /** OPEN and IN_REVIEW reports per course, whatever their target. */
