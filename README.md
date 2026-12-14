@@ -162,7 +162,7 @@ want it empty.
 `main`: lint, typecheck, unit tests, build, a check that `docs/openapi.json`
 matches the code (run `npm run openapi` and commit the result after an API
 change), and the end-to-end tests against a PostgreSQL 17 service.
-Dependabot (`.github/dependabot.yml`) opens grouped weekly update requests.
+Dependabot (`.github/dependabot.yml`) opens grouped monthly update requests.
 
 ---
 

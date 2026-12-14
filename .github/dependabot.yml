@@ -1,11 +1,13 @@
-# Weekly dependency updates, grouped so they arrive as a few pull requests
-# instead of one per package. Security updates are not delayed by this.
+# Monthly dependency updates, grouped so they arrive as at most a few pull
+# requests: one for minor and patch updates, one for GitHub Actions, and one
+# per major version (those need a deliberate upgrade). Security updates are
+# not delayed by this schedule.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     groups:
       minor-and-patch:
@@ -14,9 +16,15 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
 
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: monthly
+    groups:
+      docker:
+        patterns: ['*']
