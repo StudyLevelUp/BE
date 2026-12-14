@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, typecheck, unit tests, build, OpenAPI
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Development defaults only (no real secrets); the app validates its
+      # configuration at start-up.
+      - run: cp .env.example .env
+
+      - run: npm run prisma:validate
+      - run: npm run prisma:generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      # The FE apps generate their API types from docs/openapi.json, so it
+      # must match the code.
+      - name: docs/openapi.json is up to date
+        run: |
+          node dist/generate-openapi.js
+          git diff --exit-code -- docs/openapi.json
+
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: alcourses
+          POSTGRES_PASSWORD: alcourses
+          POSTGRES_DB: alcourses_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U alcourses -d alcourses_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      # Object storage is an in-memory fake in the e2e suite; only
+      # PostgreSQL is needed.
+      TEST_DATABASE_URL: postgresql://alcourses:alcourses@localhost:5432/alcourses_test?schema=public
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: cp .env.example .env
+      - run: npm run prisma:generate
+      - run: npm run test:e2e
