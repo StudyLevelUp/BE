@@ -41,7 +41,12 @@ import { UserRole } from '../../generated/prisma/enums';
 import { MeResponseDto } from '../users/dto/me-response.dto';
 import { UsersService } from '../users/users.service';
 import { AuthCookieService } from './auth-cookie.service';
-import { CLIENT_TYPE_HEADER, MOBILE_CLIENT_TYPE } from './auth.constants';
+import {
+  APP_HEADER,
+  APP_HEADER_ROLES,
+  CLIENT_TYPE_HEADER,
+  MOBILE_CLIENT_TYPE,
+} from './auth.constants';
 import { AuthService } from './auth.service';
 import {
   AcceptInviteDto,
@@ -65,6 +70,16 @@ const MobileClientHeader = () =>
     name: CLIENT_TYPE_HEADER,
     required: false,
     description: `Send "${MOBILE_CLIENT_TYPE}" to also receive/send the refresh token in the body`,
+  });
+
+const AppHeader = () =>
+  ApiHeader({
+    name: APP_HEADER,
+    required: false,
+    enum: Object.keys(APP_HEADER_ROLES),
+    description:
+      'Which web app is calling, so the API uses the refresh cookie of that app. ' +
+      'Required when several apps are signed in on one browser.',
   });
 
 const FORGOT_PASSWORD_MESSAGE =
@@ -203,6 +218,7 @@ export class AuthController {
   @UseGuards(TrustedOriginGuard)
   @HttpCode(HttpStatus.OK)
   @MobileClientHeader()
+  @AppHeader()
   @ApiCookieAuth('refresh-cookie')
   @ApiOperation({
     summary: 'Rotate the refresh token and get a new access token [S-AUTH-05]',
@@ -226,10 +242,10 @@ export class AuthController {
       throw this.missingRefreshToken();
     }
     try {
-      const tokens = await this.auth.refresh(presented.token, clientMeta(req));
+      const tokens = await this.auth.refresh(presented.token, clientMeta(req), presented.role);
       return await this.respond(tokens, req, res);
     } catch (error) {
-      this.cookies.clearRefreshCookie(res);
+      if (presented.source === 'cookie') this.cookies.clearRefreshCookie(res, presented.role);
       throw error;
     }
   }
@@ -239,6 +255,7 @@ export class AuthController {
   @UseGuards(TrustedOriginGuard)
   @HttpCode(HttpStatus.OK)
   @MobileClientHeader()
+  @AppHeader()
   @ApiCookieAuth('refresh-cookie')
   @ApiOperation({ summary: 'Log out of this device only [S-AUTH-03, T-AUTH-03]' })
   @ApiOkResponse({ type: MessageResponseDto })
@@ -250,7 +267,10 @@ export class AuthController {
   ): Promise<MessageResponseDto> {
     const presented = this.cookies.readPresentedToken(req, dto.refreshToken);
     await this.auth.logout(presented?.token, user);
-    this.cookies.clearRefreshCookie(res);
+    this.cookies.clearRefreshCookie(
+      res,
+      presented?.role ?? user?.role ?? this.cookies.appRole(req),
+    );
     return MessageResponseDto.of('You have been logged out.');
   }
 
@@ -264,7 +284,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageResponseDto> {
     await this.auth.logoutAll(user);
-    this.cookies.clearRefreshCookie(res);
+    this.cookies.clearRefreshCookie(res, user.role);
     return MessageResponseDto.of('You have been logged out on all devices.');
   }
 
@@ -297,10 +317,11 @@ export class AuthController {
   })
   async resetPassword(
     @Body() dto: ResetPasswordDto,
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageResponseDto> {
     await this.resets.resetPassword(dto);
-    this.cookies.clearRefreshCookie(res);
+    this.cookies.clearRefreshCookie(res, this.cookies.appRole(req));
     return MessageResponseDto.of(
       'Your password has been changed. Please log in with your new password.',
     );
@@ -333,7 +354,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ): Promise<MessageResponseDto> {
     await this.auth.deleteStudentAccount(user, dto);
-    this.cookies.clearRefreshCookie(res);
+    this.cookies.clearRefreshCookie(res, user.role);
     return MessageResponseDto.of('Your account and all of your data have been deleted.');
   }
 

@@ -9,7 +9,12 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { VideoStatusDto } from '../dto/video.dto';
 import { MediaFilesService } from '../media-files.service';
 import { MediaUrlService } from '../media-url.service';
-import { videoQualityLabel } from '../playback/playback.service';
+import type { PlaybackDto } from '../dto/playback.dto';
+import {
+  PlaybackService,
+  playableVideoSelect,
+  videoQualityLabel,
+} from '../playback/playback.service';
 
 const statusSelect = {
   id: true,
@@ -41,7 +46,17 @@ export class VideoLibraryService {
     private readonly prisma: PrismaService,
     private readonly files: MediaFilesService,
     private readonly mediaUrls: MediaUrlService,
+    private readonly playback: PlaybackService,
   ) {}
+
+  /** T-VID-04: the tutor watches their own processed video, e.g. to place chapter marks. */
+  async tutorPlayback(videoId: bigint): Promise<PlaybackDto> {
+    const video = await this.prisma.video.findUniqueOrThrow({
+      where: { id: videoId },
+      select: playableVideoSelect,
+    });
+    return this.playback.createPlayback(video);
+  }
 
   async status(videoId: bigint, db: PrismaTx = this.prisma): Promise<VideoStatusDto> {
     const video = await db.video.findUniqueOrThrow({

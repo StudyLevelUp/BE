@@ -195,6 +195,17 @@ export class EnvironmentVariables {
   @IsUrl({ require_tld: false, require_protocol: true })
   S3_ENDPOINT?: string;
 
+  /**
+   * Endpoint put into presigned URLs that browsers open (downloads, HLS
+   * segments, upload parts), when it differs from S3_ENDPOINT: e.g. the API
+   * runs in Docker and reaches MinIO as http://minio:9000, but the browser
+   * needs http://localhost:9000. Defaults to S3_ENDPOINT.
+   */
+  @Transform(emptyToUndefined)
+  @IsOptional()
+  @IsUrl({ require_tld: false, require_protocol: true })
+  S3_PUBLIC_ENDPOINT?: string;
+
   @IsString()
   @IsNotEmpty()
   S3_REGION = 'us-east-1';
@@ -292,7 +303,7 @@ export class EnvironmentVariables {
 
   @Transform(toBoolean)
   @IsBoolean()
-  REVIEW_REQUIRES_COMPLETION = false;
+  REVIEW_REQUIRES_COMPLETION = true;
 
   // Rate limiting
   @Transform(toNumber)

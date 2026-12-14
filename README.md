@@ -156,6 +156,14 @@ only **add** rows with unique e-mails and phone numbers, so they never
 truncate or reset anything; drop and recreate `alcourses_test` whenever you
 want it empty.
 
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to
+`main`: lint, typecheck, unit tests, build, a check that `docs/openapi.json`
+matches the code (run `npm run openapi` and commit the result after an API
+change), and the end-to-end tests against a PostgreSQL 17 service.
+Dependabot (`.github/dependabot.yml`) opens grouped weekly update requests.
+
 ---
 
 ## 4. Docker
@@ -178,8 +186,9 @@ docker compose --profile app up -d --build
   dependencies only and runs as the unprivileged `node` user.
 - On start it runs `prisma migrate deploy`, then `node dist/main.js`.
 - A container `HEALTHCHECK` calls `GET /health`.
-- In the compose `app` profile, presigned storage URLs carry the host `minio`.
-  Add `127.0.0.1 minio` to your hosts file so the browser can reach them.
+- In the compose `app` profile the API reaches MinIO as `http://minio:9000`,
+  and `S3_PUBLIC_ENDPOINT=http://localhost:9000` puts the browser-reachable
+  host into presigned URLs (downloads, HLS segments, upload parts).
 
 The seed script is a development tool (it needs dev dependencies). Run it from
 a checkout with `DATABASE_URL` pointing at the target database.
@@ -193,7 +202,7 @@ a checkout with `DATABASE_URL` pointing at the target database.
 | Token | Lifetime | Where it lives | Used for |
 |---|---|---|---|
 | **Access token** (JWT) | 15 minutes (`JWT_ACCESS_TTL`) | Memory in the app (not `localStorage`) | `Authorization: Bearer <token>` on every API call |
-| **Refresh token** (opaque) | 1 day, or 30 days with "stay logged in" (`rememberMe: true`) | Browser: `httpOnly` cookie `al_refresh` (path `/api/v1/auth`). Mobile: response body | `POST /auth/refresh` only |
+| **Refresh token** (opaque) | 1 day, or 30 days with "stay logged in" (`rememberMe: true`) | Browser: one `httpOnly` cookie per app, `al_refresh_student` / `al_refresh_tutor` / `al_refresh_admin` (path `/api/v1/auth`); web apps send `X-App: student\|tutor\|backoffice` on `/auth/refresh` and `/auth/logout`. Mobile: response body | `POST /auth/refresh` only |
 
 Every login-type response (`register`, `login`, `accept-invite`, `refresh`)
 returns the same body:
@@ -241,8 +250,15 @@ Rules worth knowing:
 - **CSRF.** `refresh` and `logout` with the cookie are accepted only from an
   origin in `CORS_ORIGINS` (`403 AUTH_ORIGIN_REJECTED` otherwise). The cookie
   is `SameSite=Strict` by default.
+- **One cookie per app.** Each login sets its own cookie (`al_refresh_student`,
+  `al_refresh_tutor`, `al_refresh_admin`), so the apps can be signed in side by
+  side in one browser. Send `X-App: student`, `tutor` or `backoffice` on
+  `refresh` and `logout`; without it the API uses the only cookie present, or
+  answers `400 AUTH_APP_REQUIRED` when several are. A session refreshed through
+  the wrong app is refused (`401 AUTH_REFRESH_TOKEN_INVALID`).
 - In development the apps should run on the origins in `CORS_ORIGINS`
-  (`http://localhost:5173` student, `http://localhost:5174` tutor). Use a dev
+  (`http://localhost:5173` student, `http://localhost:5174` tutor,
+  `http://localhost:5175` admin). Use a dev
   proxy or the same host so the cookie is first-party.
 
 ### 5.3 Mobile or other non-browser clients
@@ -683,7 +699,7 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | Method | Path | Access · permission | Spec ID | Purpose |
 |---|---|---|---|---|
 | GET | `/api/v1/backoffice/course-submissions` | Admin · `course:review` | T-PUB-03, §8.6 | Courses waiting for review, oldest first |
-| GET | `/api/v1/backoffice/courses/:courseId` | Admin · `course:review` | T-PUB-03, §8.6 | A course with its checklist, curriculum and submission history |
+| GET | `/api/v1/backoffice/courses/:courseId` | Admin · `course:review` | T-PUB-03, §8.6 | A course with its tutor, checklist, curriculum and submission history |
 | POST | `/api/v1/backoffice/courses/:courseId/decision` | Admin · `course:review`, `course:publish` | T-PUB-03 | Approve and publish, request changes, or reject |
 | GET | `/api/v1/backoffice/videos/:videoId/playback` | Admin · `course:review` | T-PUB-03, §8.6 | Watch a processed video while reviewing a course |
 
@@ -694,7 +710,7 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | GET | `/api/v1/backoffice/reviews` | Admin · `review:moderate` | §8.6 | Reviews, newest first; filter by hidden or course |
 | POST | `/api/v1/backoffice/reviews/:reviewId/hide` | Admin · `review:moderate` | §8.6 | Hide a review from everyone; the rating summary is recomputed |
 | POST | `/api/v1/backoffice/reviews/:reviewId/unhide` | Admin · `review:moderate` | §8.6 | Show a hidden review again |
-| GET | `/api/v1/backoffice/reports` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Problem reports from students, newest first |
+| GET | `/api/v1/backoffice/reports` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Problem reports from students with their course, newest first |
 | PATCH | `/api/v1/backoffice/reports/:reportId` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Change the status of a report |
 | GET | `/api/v1/backoffice/feedback` | Admin · `report:manage` | S-RAT-06 | Pilot feedback (S-RAT-06), newest first; sender shown by role only |
 
@@ -761,6 +777,3 @@ No beta, RC or `next`-tagged versions are used.
   transaction's connection, which is correct but logs a deprecation warning
   that pg 9 will remove the queueing. Before upgrading `pg` to 9, run those
   queries sequentially.
-#   B E  
- #   B E  
- 

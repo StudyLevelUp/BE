@@ -3,6 +3,7 @@ import {
   ApiBearerAuth,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiParam,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { Permission } from '../authorization/permission.enum';
@@ -41,6 +42,8 @@ export const StudentEnrolledRoute = (
   applyDecorators(
     StudentRoute(...permissions),
     RequireEnrolment(resource, param),
+    // Handlers that read the enrolment instead of the param would otherwise leave it out of the spec.
+    ApiParam({ name: param, schema: { type: 'integer', format: 'int64' } }),
     ApiNotFoundResponse({ type: ErrorResponseDto, description: 'Not found or not visible' }),
   );
 

@@ -70,9 +70,9 @@ services:
     environment:
       NODE_ENV: development
       DATABASE_URL: postgresql://alcourses:alcourses@postgres:5432/alcourses?schema=public
-      # Presigned upload/download URLs carry this host: add `127.0.0.1 minio`
-      # to your hosts file so the browser can reach them.
+      # The API reaches MinIO inside Docker; browsers open presigned URLs on localhost.
       S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
     ports:
       - '3000:3000'
     depends_on:

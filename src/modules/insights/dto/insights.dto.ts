@@ -80,6 +80,14 @@ export class QuizInsightsDto {
   })
   @Expose()
   passRatePercent!: number | null;
+  @ApiProperty({
+    type: [Number],
+    minItems: 10,
+    maxItems: 10,
+    description: 'Submitted attempts by score: [0-9%, 10-19%, …, 80-89%, 90-100%] (T-INS-03 chart)',
+  })
+  @Expose()
+  scoreDistribution!: number[];
 }
 
 export class CourseInsightsDto {
@@ -139,7 +147,7 @@ export class HardestQuestionsQueryDto {
   @Matches(/^[1-9][0-9]{0,18}$/)
   quizId?: string;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 50, default: 10 })
+  @ApiPropertyOptional({ type: Number, minimum: 1, maximum: 50, default: 10 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -148,6 +156,7 @@ export class HardestQuestionsQueryDto {
   limit = 10;
 
   @ApiPropertyOptional({
+    type: Number,
     minimum: 1,
     maximum: 1000,
     default: 5,
