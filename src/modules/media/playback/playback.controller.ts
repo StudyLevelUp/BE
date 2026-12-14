@@ -28,6 +28,9 @@ export class PlaybackController {
   @Public()
   @Header('Content-Type', HLS_CONTENT_TYPE)
   @Header('Cache-Control', 'private, no-store')
+  // The apps run on other origins. Helmet's default (same-origin) makes
+  // browsers block the playlist when a <video> element loads it natively.
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
   @ApiOperation({
     summary: 'HLS playlist with signed segment URLs (S-PLY-06, S-PLY-13, S-CRS-02)',
     description:

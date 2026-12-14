@@ -31,18 +31,25 @@ export function attachmentDisposition(fileName: string): string {
 @Injectable()
 export class S3StorageService extends StorageService implements OnApplicationShutdown {
   private readonly client: S3Client;
+  /** Signs URLs for browsers; a separate client only when S3_PUBLIC_ENDPOINT is set. */
+  private readonly signer: S3Client;
   private readonly bucket: string;
 
   constructor(@Inject(ConfigService) config: AppConfigService) {
     super();
     const storage = config.get('storage', { infer: true });
     this.bucket = storage.bucket;
-    this.client = new S3Client({
-      region: storage.region,
-      ...(storage.endpoint ? { endpoint: storage.endpoint } : {}),
-      forcePathStyle: storage.forcePathStyle,
-      credentials: { accessKeyId: storage.accessKeyId, secretAccessKey: storage.secretAccessKey },
-    });
+    const clientFor = (endpoint: string | undefined) =>
+      new S3Client({
+        region: storage.region,
+        ...(endpoint ? { endpoint } : {}),
+        forcePathStyle: storage.forcePathStyle,
+        credentials: { accessKeyId: storage.accessKeyId, secretAccessKey: storage.secretAccessKey },
+      });
+    this.client = clientFor(storage.endpoint);
+    // Presigning is local (no request), so a second client costs nothing.
+    this.signer =
+      storage.publicEndpoint === storage.endpoint ? this.client : clientFor(storage.publicEndpoint);
   }
 
   async putObject(key: string, body: Buffer, contentType: string): Promise<void> {
@@ -57,7 +64,7 @@ export class S3StorageService extends StorageService implements OnApplicationShu
     options?: { downloadName?: string },
   ): Promise<string> {
     return getSignedUrl(
-      this.client,
+      this.signer,
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,
@@ -137,7 +144,7 @@ export class S3StorageService extends StorageService implements OnApplicationShu
     ttlSeconds: number,
   ): Promise<string> {
     return getSignedUrl(
-      this.client,
+      this.signer,
       new UploadPartCommand({
         Bucket: this.bucket,
         Key: key,
@@ -201,5 +208,6 @@ export class S3StorageService extends StorageService implements OnApplicationShu
 
   onApplicationShutdown(): void {
     this.client.destroy();
+    if (this.signer !== this.client) this.signer.destroy();
   }
 }

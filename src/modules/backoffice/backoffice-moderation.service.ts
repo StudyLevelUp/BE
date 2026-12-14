@@ -5,11 +5,11 @@ import type { Prisma } from '../../generated/prisma/client';
 import { ReportStatus } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
 import { reviewerDisplayName } from '../catalogue/catalogue.service';
-import { CourseReportDto } from '../insights/dto/insights.dto';
 import { reportTargetSelect, toReportTarget } from '../insights/report-targets';
 import { RatingStatsService } from '../reviews/rating-stats.service';
 import {
   BackofficeFeedbackDto,
+  BackofficeReportDto,
   type BackofficeReportQueryDto,
   BackofficeReviewDto,
   type BackofficeReviewQueryDto,
@@ -34,6 +34,13 @@ const reviewSelect = {
 
 type ReviewRow = Prisma.CourseReviewGetPayload<{ select: typeof reviewSelect }>;
 
+const courseRef = { select: { id: true, title: true } } as const;
+/** A lesson's course: lesson -> subunit -> unit -> course. */
+const lessonCourse = {
+  subunit: { select: { unit: { select: { course: courseRef } } } },
+} satisfies Prisma.LessonSelect;
+
+/** The report target (as tutors see it) plus the path from that target to its course. */
 const reportSelect = {
   id: true,
   category: true,
@@ -41,7 +48,23 @@ const reportSelect = {
   status: true,
   createdAt: true,
   resolvedAt: true,
-  ...reportTargetSelect,
+  lesson: { select: { ...reportTargetSelect.lesson.select, ...lessonCourse } },
+  quizQuestion: {
+    select: {
+      ...reportTargetSelect.quizQuestion.select,
+      quiz: {
+        select: {
+          ...reportTargetSelect.quizQuestion.select.quiz.select,
+          // A course quiz has courseId; a lesson quiz reaches its course through the lesson.
+          course: courseRef,
+          lesson: { select: lessonCourse },
+        },
+      },
+    },
+  },
+  pastPaperQuestion: {
+    select: { ...reportTargetSelect.pastPaperQuestion.select, lesson: { select: lessonCourse } },
+  },
 } satisfies Prisma.ProblemReportSelect;
 
 type ReportRow = Prisma.ProblemReportGetPayload<{ select: typeof reportSelect }>;
@@ -68,15 +91,24 @@ function toReviewDto(row: ReviewRow): BackofficeReviewDto {
   });
 }
 
-function toReportDto({
-  lesson,
-  quizQuestion,
-  pastPaperQuestion,
-  ...report
-}: ReportRow): CourseReportDto {
-  return toDto(CourseReportDto, {
+/** The course of the report's single target. */
+function reportCourse(row: ReportRow): { id: bigint; title: string } {
+  const course =
+    row.lesson?.subunit.unit.course ??
+    row.quizQuestion?.quiz.course ??
+    row.quizQuestion?.quiz.lesson?.subunit.unit.course ??
+    row.pastPaperQuestion?.lesson.subunit.unit.course;
+  // Unreachable while report_one_target and quiz_one_parent hold.
+  if (!course) throw new Error('Problem report without a course');
+  return course;
+}
+
+function toReportDto(row: ReportRow): BackofficeReportDto {
+  const { lesson, quizQuestion, pastPaperQuestion, ...report } = row;
+  return toDto(BackofficeReportDto, {
     ...report,
     target: toReportTarget({ lesson, quizQuestion, pastPaperQuestion }),
+    course: reportCourse(row),
   });
 }
 
@@ -129,7 +161,7 @@ export class BackofficeModerationService {
     return review;
   }
 
-  async reports(query: BackofficeReportQueryDto): Promise<PageDto<CourseReportDto>> {
+  async reports(query: BackofficeReportQueryDto): Promise<PageDto<BackofficeReportDto>> {
     const where: Prisma.ProblemReportWhereInput = query.status ? { status: query.status } : {};
     const [total, rows] = await Promise.all([
       this.prisma.problemReport.count({ where }),
@@ -149,7 +181,7 @@ export class BackofficeModerationService {
     adminId: bigint,
     reportId: bigint,
     status: ReportStatus,
-  ): Promise<CourseReportDto> {
+  ): Promise<BackofficeReportDto> {
     const row = await this.prisma.problemReport.update({
       where: { id: reportId },
       data: { status, resolvedAt: CLOSED_STATUSES.has(status) ? new Date() : null },

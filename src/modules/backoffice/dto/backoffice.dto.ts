@@ -14,6 +14,7 @@ import {
 } from '../../../generated/prisma/enums';
 import { CourseSubmissionDto, ReadinessDto, TutorCourseDto } from '../../courses/dto/course.dto';
 import { CurriculumDto } from '../../curriculum/dto/curriculum.dto';
+import { CourseReportDto } from '../../insights/dto/insights.dto';
 import { QualificationDto } from '../../qualifications/dto/qualification.dto';
 import { TutorProfileDto } from '../../tutors/dto/tutor-profile.dto';
 
@@ -103,7 +104,17 @@ export class PendingSubmissionDto {
   @ApiProperty({ enum: TutorApprovalStatus }) @Expose() tutorApprovalStatus!: TutorApprovalStatus;
 }
 
+/** Who wrote the course under review. */
+export class BackofficeCourseTutorDto {
+  @ExposeId() id!: bigint;
+  @ApiProperty() @Expose() displayName!: string;
+  @ApiProperty({ enum: TutorApprovalStatus }) @Expose() approvalStatus!: TutorApprovalStatus;
+}
+
 export class BackofficeCourseDto {
+  @ApiProperty({ type: BackofficeCourseTutorDto })
+  @ExposeNested(() => BackofficeCourseTutorDto)
+  tutor!: BackofficeCourseTutorDto;
   @ApiProperty({ type: TutorCourseDto })
   @ExposeNested(() => TutorCourseDto)
   course!: TutorCourseDto;
@@ -169,6 +180,19 @@ export class HideReviewDto {
   @ApiProperty({ maxLength: 300, example: 'Personal information about another student' })
   @IsSafeText(1, 300)
   reason!: string;
+}
+
+/** The course a report belongs to. */
+export class BackofficeReportCourseDto {
+  @ExposeId() id!: bigint;
+  @ApiProperty() @Expose() title!: string;
+}
+
+/** A problem report with its course, so the team can triage across courses. */
+export class BackofficeReportDto extends CourseReportDto {
+  @ApiProperty({ type: BackofficeReportCourseDto })
+  @ExposeNested(() => BackofficeReportCourseDto)
+  course!: BackofficeReportCourseDto;
 }
 
 export class UpdateReportStatusDto {

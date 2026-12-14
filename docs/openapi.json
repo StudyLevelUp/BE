@@ -484,6 +484,83 @@
         ]
       }
     },
+    "/api/v1/tutor/videos/{videoId}/playback": {
+      "get": {
+        "operationId": "TutorVideosController_playback_v1",
+        "parameters": [
+          {
+            "name": "videoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlaybackDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VIDEO_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Watch my processed video, e.g. to place chapter marks (T-VID-04)",
+        "tags": [
+          "Tutor: video uploads"
+        ]
+      }
+    },
     "/api/v1/media/video-webhook": {
       "post": {
         "description": "For the processing pipeline, not the apps. Sign `<timestamp>.<raw body>` with HMAC-SHA-256 and VIDEO_WEBHOOK_SECRET; send `x-signature: sha256=<hex>` and `x-signature-timestamp: <unix seconds>` (±300 s). Output keys must be under `videos/<videoId>/`. Idempotent.",
@@ -813,6 +890,20 @@
         "operationId": "AuthController_refresh_v1",
         "parameters": [
           {
+            "name": "x-app",
+            "in": "header",
+            "description": "Which web app is calling, so the API uses the refresh cookie of that app. Required when several apps are signed in on one browser.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "student",
+                "tutor",
+                "backoffice"
+              ]
+            }
+          },
+          {
             "name": "x-client-type",
             "in": "header",
             "description": "Send \"mobile\" to also receive/send the refresh token in the body",
@@ -879,6 +970,20 @@
       "post": {
         "operationId": "AuthController_logout_v1",
         "parameters": [
+          {
+            "name": "x-app",
+            "in": "header",
+            "description": "Which web app is calling, so the API uses the refresh cookie of that app. Required when several apps are signed in on one browser.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "student",
+                "tutor",
+                "backoffice"
+              ]
+            }
+          },
           {
             "name": "x-client-type",
             "in": "header",
@@ -1377,7 +1482,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -1388,7 +1493,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -1525,7 +1630,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -1536,7 +1641,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -2197,7 +2302,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -2208,7 +2313,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -2286,7 +2391,17 @@
     "/api/v1/student/courses/{courseId}/progress": {
       "get": {
         "operationId": "DashboardController_getCourseProgress_v1",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -2343,7 +2458,17 @@
     "/api/v1/student/courses/{courseId}/weak-areas": {
       "get": {
         "operationId": "DashboardController_getWeakAreas_v1",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -2447,7 +2572,17 @@
     "/api/v1/student/courses/{courseId}/outline": {
       "get": {
         "operationId": "PlayerController_getOutline_v1",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -2510,8 +2645,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -2577,8 +2712,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -2655,8 +2790,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -2732,8 +2867,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -2797,8 +2932,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -2864,8 +2999,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -2932,8 +3067,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4357,8 +4492,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4425,8 +4560,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4510,8 +4645,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4581,8 +4716,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4658,8 +4793,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           },
           {
@@ -4755,8 +4890,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4822,8 +4957,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4899,7 +5034,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -4963,7 +5099,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -5047,7 +5184,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -5121,7 +5259,8 @@
             "required": true,
             "in": "path",
             "schema": {
-              "type": "string"
+              "type": "integer",
+              "format": "int64"
             }
           }
         ],
@@ -5259,7 +5398,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -5270,7 +5409,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           }
         ],
@@ -10603,7 +10742,7 @@
               "minimum": 1,
               "maximum": 50,
               "default": 10,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -10615,7 +10754,7 @@
               "minimum": 1,
               "maximum": 1000,
               "default": 5,
-              "type": "object"
+              "type": "number"
             }
           }
         ],
@@ -10696,7 +10835,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -10707,7 +10846,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -10962,7 +11101,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -10973,7 +11112,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -11139,7 +11278,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -11150,7 +11289,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -11476,7 +11615,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -11487,7 +11626,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           }
         ],
@@ -11763,7 +11902,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -11774,7 +11913,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -11990,7 +12129,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -12001,7 +12140,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -12034,7 +12173,7 @@
                     "items": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/CourseReportDto"
+                        "$ref": "#/components/schemas/BackofficeReportDto"
                       }
                     },
                     "meta": {
@@ -12107,7 +12246,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CourseReportDto"
+                  "$ref": "#/components/schemas/BackofficeReportDto"
                 }
               }
             }
@@ -12156,7 +12295,7 @@
               "minimum": 1,
               "maximum": 10000,
               "default": 1,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -12167,7 +12306,7 @@
               "minimum": 1,
               "maximum": 100,
               "default": 20,
-              "type": "object"
+              "type": "number"
             }
           },
           {
@@ -12351,7 +12490,8 @@
       "refresh-cookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "al_refresh"
+        "name": "al_refresh_student",
+        "description": "One cookie per app: al_refresh_student, al_refresh_tutor, al_refresh_admin. Send the X-App header to choose."
       }
     },
     "schemas": {
@@ -12648,6 +12788,54 @@
           "updatedAt"
         ]
       },
+      "PlaybackDto": {
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "example": "42",
+            "description": "Video id"
+          },
+          "manifestUrl": {
+            "type": "string",
+            "example": "https://api.example.lk/api/v1/media/playback/eyJ.../master.m3u8",
+            "description": "Give this URL to hls.js (or the native player on Safari). No auth header needed."
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "After this time, request a new playback URL"
+          },
+          "durationSeconds": {
+            "type": "number",
+            "nullable": true
+          },
+          "qualities": {
+            "example": [
+              "360p",
+              "720p"
+            ],
+            "description": "Quality variants in the master playlist (S-PLY-13)",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Poster image (signed URL)"
+          }
+        },
+        "required": [
+          "videoId",
+          "manifestUrl",
+          "expiresAt",
+          "durationSeconds",
+          "qualities",
+          "thumbnailUrl"
+        ]
+      },
       "WebhookRenditionDto": {
         "type": "object",
         "properties": {
@@ -12793,8 +12981,7 @@
         "type": "object",
         "properties": {
           "id": {
-            "format": "int64",
-            "type": "integer",
+            "type": "string",
             "example": "42",
             "description": "User id (decimal string)"
           },
@@ -13358,54 +13545,6 @@
           "ratingCount",
           "lessonCount",
           "totalDurationSeconds"
-        ]
-      },
-      "PlaybackDto": {
-        "type": "object",
-        "properties": {
-          "videoId": {
-            "type": "string",
-            "example": "42",
-            "description": "Video id"
-          },
-          "manifestUrl": {
-            "type": "string",
-            "example": "https://api.example.lk/api/v1/media/playback/eyJ.../master.m3u8",
-            "description": "Give this URL to hls.js (or the native player on Safari). No auth header needed."
-          },
-          "expiresAt": {
-            "format": "date-time",
-            "type": "string",
-            "description": "After this time, request a new playback URL"
-          },
-          "durationSeconds": {
-            "type": "number",
-            "nullable": true
-          },
-          "qualities": {
-            "example": [
-              "360p",
-              "720p"
-            ],
-            "description": "Quality variants in the master playlist (S-PLY-13)",
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "thumbnailUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "Poster image (signed URL)"
-          }
-        },
-        "required": [
-          "videoId",
-          "manifestUrl",
-          "expiresAt",
-          "durationSeconds",
-          "qualities",
-          "thumbnailUrl"
         ]
       },
       "PublicQualificationDto": {
@@ -18236,6 +18375,15 @@
             "type": "number",
             "nullable": true,
             "description": "Passed attempts / submitted attempts"
+          },
+          "scoreDistribution": {
+            "minItems": 10,
+            "maxItems": 10,
+            "description": "Submitted attempts by score: [0-9%, 10-19%, …, 80-89%, 90-100%] (T-INS-03 chart)",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           }
         },
         "required": [
@@ -18247,7 +18395,8 @@
           "studentCount",
           "studentsPassed",
           "averageScorePercent",
-          "passRatePercent"
+          "passRatePercent",
+          "scoreDistribution"
         ]
       },
       "CourseInsightsDto": {
@@ -18855,9 +19004,37 @@
           "tutorApprovalStatus"
         ]
       },
+      "BackofficeCourseTutorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "approvalStatus": {
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "SUSPENDED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "displayName",
+          "approvalStatus"
+        ]
+      },
       "BackofficeCourseDto": {
         "type": "object",
         "properties": {
+          "tutor": {
+            "$ref": "#/components/schemas/BackofficeCourseTutorDto"
+          },
           "course": {
             "$ref": "#/components/schemas/TutorCourseDto"
           },
@@ -18875,6 +19052,7 @@
           }
         },
         "required": [
+          "tutor",
           "course",
           "readiness",
           "curriculum",
@@ -18971,6 +19149,77 @@
         },
         "required": [
           "reason"
+        ]
+      },
+      "BackofficeReportCourseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "BackofficeReportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "category": {
+            "enum": [
+              "WRONG_ANSWER",
+              "VIDEO_ISSUE",
+              "CONTENT_ERROR",
+              "OTHER"
+            ],
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "OPEN",
+              "IN_REVIEW",
+              "RESOLVED",
+              "DISMISSED"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "target": {
+            "$ref": "#/components/schemas/ReportTargetDto"
+          },
+          "course": {
+            "$ref": "#/components/schemas/BackofficeReportCourseDto"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "description",
+          "status",
+          "createdAt",
+          "resolvedAt",
+          "target",
+          "course"
         ]
       },
       "UpdateReportStatusDto": {
