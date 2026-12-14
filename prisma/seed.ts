@@ -382,12 +382,7 @@ const PHYSICS_QUIZ: McqSeed[] = [
   },
   {
     text: 'නිශ්චලතාවයෙන් 2 m s⁻² කින් ත්වරණය වන වස්තුවක 3 s පසු ප්‍රවේගය?',
-    options: [
-      '3 m s⁻¹',
-      '5 m s⁻¹',
-      '6 m s⁻¹',
-      '9 m s⁻¹',
-    ],
+    options: ['3 m s⁻¹', '5 m s⁻¹', '6 m s⁻¹', '9 m s⁻¹'],
     correct: 2,
     explanation: 'v = 0 + 2 × 3 = 6',
   },
@@ -408,22 +403,12 @@ const PHYSICS_QUIZ: McqSeed[] = [
   },
   {
     text: '5 kg ස්කන්ධයක් මත 10 N බලයක් ක්‍රියා කරයි. ත්වරණය?',
-    options: [
-      '0.5 m s⁻²',
-      '2 m s⁻²',
-      '5 m s⁻²',
-      '50 m s⁻²',
-    ],
+    options: ['0.5 m s⁻²', '2 m s⁻²', '5 m s⁻²', '50 m s⁻²'],
     correct: 1,
   },
   {
     text: 'ගම්‍යතාවයේ ඒකකය:',
-    options: [
-      'kg m s⁻¹',
-      'kg m s⁻²',
-      'N m',
-      'J s⁻¹',
-    ],
+    options: ['kg m s⁻¹', 'kg m s⁻²', 'N m', 'J s⁻¹'],
     correct: 0,
   },
   {

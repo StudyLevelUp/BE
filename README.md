@@ -156,6 +156,14 @@ only **add** rows with unique e-mails and phone numbers, so they never
 truncate or reset anything; drop and recreate `alcourses_test` whenever you
 want it empty.
 
+### Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on pushes to
+`main`: lint, typecheck, unit tests, build, a check that `docs/openapi.json`
+matches the code (run `npm run openapi` and commit the result after an API
+change), and the end-to-end tests against a PostgreSQL 17 service.
+Dependabot (`.github/dependabot.yml`) opens grouped weekly update requests.
+
 ---
 
 ## 4. Docker
