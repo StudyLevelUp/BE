@@ -47,6 +47,10 @@ export class Http {
     return this.request('patch', path, options);
   }
 
+  delete(path: string, options?: RequestOptions): Test {
+    return this.request('delete', path, options);
+  }
+
   /** Multipart upload of one file in the `file` field. */
   upload(
     method: 'post' | 'put',

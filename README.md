@@ -713,6 +713,16 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | GET | `/api/v1/backoffice/reports` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Problem reports from students with their course, newest first |
 | PATCH | `/api/v1/backoffice/reports/:reportId` | Admin · `report:manage` | S-RAT-05, T-INS-06, §8.6 | Change the status of a report |
 | GET | `/api/v1/backoffice/feedback` | Admin · `report:manage` | S-RAT-06 | Pilot feedback (S-RAT-06), newest first; sender shown by role only |
+| GET | `/api/v1/backoffice/coming-soon` | Admin · `content:manage` | S-CAT-05 | "Coming soon" items in display order, hidden ones included |
+| POST | `/api/v1/backoffice/coming-soon` | Admin · `content:manage` | S-CAT-05 | Add a "Coming soon" item (goes last) |
+| PUT | `/api/v1/backoffice/coming-soon/order` | Admin · `content:manage` | S-CAT-05 | Reorder "Coming soon" items (every id, new order) |
+| PATCH | `/api/v1/backoffice/coming-soon/:itemId` | Admin · `content:manage` | S-CAT-05 | Edit, show or hide a "Coming soon" item |
+| DELETE | `/api/v1/backoffice/coming-soon/:itemId` | Admin · `content:manage` | S-CAT-05 | Delete a "Coming soon" item |
+| GET | `/api/v1/backoffice/quotes` | Admin · `content:manage` | S-CAT-06 | Motivational quotes in display order, hidden ones included |
+| POST | `/api/v1/backoffice/quotes` | Admin · `content:manage` | S-CAT-06 | Add a motivational quote (goes last) |
+| PUT | `/api/v1/backoffice/quotes/order` | Admin · `content:manage` | S-CAT-06 | Reorder motivational quotes (every id, new order) |
+| PATCH | `/api/v1/backoffice/quotes/:quoteId` | Admin · `content:manage` | S-CAT-06 | Edit, show or hide a motivational quote |
+| DELETE | `/api/v1/backoffice/quotes/:quoteId` | Admin · `content:manage` | S-CAT-06 | Delete a motivational quote |
 
 ---
 

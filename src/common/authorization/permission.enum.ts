@@ -48,4 +48,5 @@ export enum Permission {
   CoursePublish = 'course:publish',
   ReviewModerate = 'review:moderate',
   ReportManage = 'report:manage',
+  ContentManage = 'content:manage',
 }
