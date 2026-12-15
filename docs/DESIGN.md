@@ -115,6 +115,7 @@ resources) and `EnrolmentGuard`.
 | `course:review` / `course:publish` | | | | ✔ | Approve, request changes, reject |
 | `review:moderate` | | | | ✔ | Hide/unhide a review |
 | `report:manage` | | | | ✔ | Change report status; read pilot feedback |
+| `content:manage` | | | | ✔ | "Coming soon" items and motivational quotes |
 
 ---
 

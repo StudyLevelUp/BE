@@ -62,6 +62,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     Permission.CoursePublish,
     Permission.ReviewModerate,
     Permission.ReportManage,
+    Permission.ContentManage,
   ],
 };
 
