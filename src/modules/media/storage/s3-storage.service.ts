@@ -44,6 +44,11 @@ export class S3StorageService extends StorageService implements OnApplicationShu
         region: storage.region,
         ...(endpoint ? { endpoint } : {}),
         forcePathStyle: storage.forcePathStyle,
+        // The SDK's default (WHEN_SUPPORTED) puts a CRC32 of an empty body into
+        // presigned upload-part URLs, so the browser's real PUT fails the check.
+        // Checksums only where S3 requires them; S3-compatibles (Tigris, R2) too.
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+        responseChecksumValidation: 'WHEN_REQUIRED',
         credentials: { accessKeyId: storage.accessKeyId, secretAccessKey: storage.secretAccessKey },
       });
     this.client = clientFor(storage.endpoint);

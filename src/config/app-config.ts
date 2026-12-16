@@ -77,8 +77,10 @@ export interface AppConfig {
     allowedDocumentTypes: string[];
   };
   video: {
-    provider: 'local' | 'webhook';
+    provider: 'local' | 'ffmpeg' | 'webhook';
     webhookSecret: string;
+    ffmpegPath: string;
+    ffprobePath: string;
   };
   sms: {
     provider: 'console';
@@ -164,6 +166,8 @@ export function buildAppConfig(env: EnvironmentVariables): AppConfig {
     video: {
       provider: env.VIDEO_PROCESSING_PROVIDER,
       webhookSecret: env.VIDEO_WEBHOOK_SECRET,
+      ffmpegPath: env.FFMPEG_PATH,
+      ffprobePath: env.FFPROBE_PATH,
     },
     sms: {
       provider: env.SMS_PROVIDER,

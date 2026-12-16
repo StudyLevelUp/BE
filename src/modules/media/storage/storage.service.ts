@@ -1,5 +1,5 @@
 /**
- * Object storage abstraction (AWS S3, Cloudflare R2, MinIO). Services depend
+ * Object storage abstraction (AWS S3, Tigris, Cloudflare R2, MinIO). Services depend
  * on this token, never on the AWS SDK, so the implementation can be swapped
  * (or faked in tests).
  */

@@ -277,8 +277,17 @@ export class EnvironmentVariables {
   UPLOAD_ALLOWED_DOCUMENT_TYPES = 'application/pdf';
 
   // Video processing
-  @IsIn(['local', 'webhook'])
-  VIDEO_PROCESSING_PROVIDER: 'local' | 'webhook' = 'local';
+  @IsIn(['local', 'ffmpeg', 'webhook'])
+  VIDEO_PROCESSING_PROVIDER: 'local' | 'ffmpeg' | 'webhook' = 'local';
+
+  /** ffmpeg and ffprobe executables (VIDEO_PROCESSING_PROVIDER=ffmpeg); default: on PATH. */
+  @IsOptional()
+  @IsString()
+  FFMPEG_PATH = 'ffmpeg';
+
+  @IsOptional()
+  @IsString()
+  FFPROBE_PATH = 'ffprobe';
 
   @IsString()
   @MinLength(32)

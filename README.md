@@ -63,7 +63,8 @@ Check it: `curl http://localhost:3000/health` returns `{"status":"ok",...}`.
 
 **Without Docker:** `npx prisma dev` starts a local Prisma Postgres server and
 prints a `DATABASE_URL` to put in `.env`. Storage still needs an S3-compatible
-service (MinIO, Cloudflare R2 or AWS S3) for uploads and playback.
+service (MinIO, Tigris, Cloudflare R2 or AWS S3) for uploads and playback.
+For Tigris, see the settings in `.env.example`.
 
 **Starting over:** `npx prisma migrate reset` drops the development database,
 re-applies every migration and runs the seed. It deletes all data in that
@@ -779,7 +780,10 @@ No beta, RC or `next`-tagged versions are used.
   several API instances, back the throttler with a shared store such as Redis.
 - **Video processing:** `VIDEO_PROCESSING_PROVIDER=local` is a development
   stub. It marks uploads `READY` without transcoding, and production refuses
-  to start with it. Use `webhook` with a real pipeline (Mux, Cloudflare
+  to start with it. `ffmpeg` transcodes in the API process (360p/720p/1080p
+  HLS and a thumbnail, one video at a time; needs ffmpeg installed). It suits
+  one server in the first phase. A video whose encode is cut off by a restart
+  stays `PROCESSING` and must be uploaded again. Or use `webhook` with a real pipeline (Mux, Cloudflare
   Stream, AWS MediaConvert) that calls `POST /api/v1/media/video-webhook`
   (HMAC-signed with `VIDEO_WEBHOOK_SECRET`).
 - **`pg` driver warning:** some services run independent queries in parallel

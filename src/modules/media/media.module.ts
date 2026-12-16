@@ -9,6 +9,7 @@ import { MediaUrlService } from './media-url.service';
 import { PlaybackController } from './playback/playback.controller';
 import { PlaybackService } from './playback/playback.service';
 import { StorageService } from './storage/storage.service';
+import { FfmpegVideoProcessingProvider } from './video/ffmpeg-video-processing.provider';
 import { LocalVideoProcessingProvider } from './video/local-video-processing.provider';
 import { TutorVideosController } from './video/tutor-videos.controller';
 import { VideoLibraryService } from './video/video-library.service';
@@ -45,10 +46,20 @@ import { WebhookVideoProcessingProvider } from './video/webhook-video-processing
         config: AppConfigService,
         storage: StorageService,
         status: VideoStatusService,
-      ) =>
-        config.get('video', { infer: true }).provider === 'local'
-          ? new LocalVideoProcessingProvider(storage, status)
-          : new WebhookVideoProcessingProvider(),
+      ) => {
+        const video = config.get('video', { infer: true });
+        switch (video.provider) {
+          case 'local':
+            return new LocalVideoProcessingProvider(storage, status);
+          case 'ffmpeg':
+            return new FfmpegVideoProcessingProvider(storage, status, {
+              ffmpeg: video.ffmpegPath,
+              ffprobe: video.ffprobePath,
+            });
+          case 'webhook':
+            return new WebhookVideoProcessingProvider();
+        }
+      },
     },
   ],
   exports: [

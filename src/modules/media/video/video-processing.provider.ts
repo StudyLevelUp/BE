@@ -30,8 +30,8 @@ export type VideoProcessingResult =
 
 /**
  * Turns an uploaded source video into HLS (T-VID-02/06). Implementations are
- * swapped by VIDEO_PROCESSING_PROVIDER: `local` (development stub) or
- * `webhook` (a real pipeline such as AWS MediaConvert, Mux or Cloudflare
+ * swapped by VIDEO_PROCESSING_PROVIDER: `local` (development stub), `ffmpeg`
+ * (transcodes in this process) or `webhook` (a real pipeline such as AWS MediaConvert, Mux or Cloudflare
  * Stream that reports back to the signed webhook). Results are applied by
  * VideoStatusService, never by the provider writing to the database itself.
  */
