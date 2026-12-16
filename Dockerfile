@@ -33,6 +33,8 @@ ENV NODE_ENV=production \
     PORT=3000 \
     PRISMA_HIDE_UPDATE_MESSAGE=1
 WORKDIR /app
+# ffmpeg/ffprobe for VIDEO_PROCESSING_PROVIDER=ffmpeg (HLS transcoding).
+RUN apk add --no-cache ffmpeg
 COPY --from=build --chown=node:node /app/package.json ./
 COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
@@ -41,6 +43,6 @@ COPY --from=build --chown=node:node /app/prisma.config.ts ./
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1:3000/health || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1:${PORT}/health || exit 1
 # `exec` hands PID 1 to Node, so SIGTERM reaches Nest's shutdown hooks.
 CMD ["sh", "-c", "./node_modules/.bin/prisma migrate deploy && exec node dist/main.js"]
