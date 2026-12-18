@@ -32,6 +32,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     Permission.ReviewDeleteOwn,
     Permission.ReportCreate,
     Permission.FeedbackCreate,
+    Permission.OrderCreate,
+    Permission.OrderReadOwn,
   ],
   [Role.TUTOR]: [
     ...SHARED_SIGNED_IN,
@@ -51,6 +53,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     Permission.InsightsReadOwn,
     Permission.ReviewReplyOwn,
     Permission.ReportReadOwnCourses,
+    Permission.CoursePriceManageOwn,
+    Permission.EarningsReadOwn,
   ],
   [Role.ADMIN]: [
     ...SHARED_SIGNED_IN,
@@ -63,6 +67,8 @@ export const ROLE_PERMISSIONS: Readonly<Record<Role, readonly Permission[]>> = {
     Permission.ReviewModerate,
     Permission.ReportManage,
     Permission.ContentManage,
+    Permission.PricingManage,
+    Permission.OrderManage,
   ],
 };
 

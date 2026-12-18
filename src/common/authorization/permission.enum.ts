@@ -25,6 +25,8 @@ export enum Permission {
   ReviewDeleteOwn = 'review:delete:own',
   ReportCreate = 'report:create',
   FeedbackCreate = 'feedback:create',
+  OrderCreate = 'order:create',
+  OrderReadOwn = 'order:read:own',
 
   QualificationManageOwn = 'qualification:manage:own',
   CourseCreate = 'course:create',
@@ -39,6 +41,8 @@ export enum Permission {
   InsightsReadOwn = 'insights:read:own',
   ReviewReplyOwn = 'review:reply:own',
   ReportReadOwnCourses = 'report:read:own-courses',
+  CoursePriceManageOwn = 'course:price:own',
+  EarningsReadOwn = 'earnings:read:own',
 
   TutorInvite = 'tutor:invite',
   TutorApprove = 'tutor:approve',
@@ -49,4 +53,6 @@ export enum Permission {
   ReviewModerate = 'review:moderate',
   ReportManage = 'report:manage',
   ContentManage = 'content:manage',
+  PricingManage = 'pricing:manage',
+  OrderManage = 'order:manage',
 }

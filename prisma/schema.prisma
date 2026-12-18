@@ -19,7 +19,7 @@ generator client {
 
 datasource db {
   provider   = "postgresql"
-  extensions = [citext, pg_trgm]
+  extensions = [citext, pg_trgm, btree_gist]
 }
 
 // -----------------------------------------------------------------------------
@@ -237,6 +237,49 @@ enum UploadStatus {
   @@map("upload_status")
 }
 
+/// [PRICING] How a sale discount or promo code reduces a price.
+enum DiscountType {
+  PERCENT      @map("percent")
+  FIXED_AMOUNT @map("fixed_amount")
+
+  @@map("discount_type")
+}
+
+/// [PRICING] Which courses a promo code applies to.
+enum PromoScope {
+  ALL_COURSES      @map("all_courses")
+  SELECTED_COURSES @map("selected_courses")
+
+  @@map("promo_scope")
+}
+
+enum OrderStatus {
+  PENDING   @map("pending")
+  PAID      @map("paid")
+  FAILED    @map("failed")
+  CANCELLED @map("cancelled")
+  REFUNDED  @map("refunded")
+
+  @@map("order_status")
+}
+
+enum PaymentStatus {
+  INITIATED @map("initiated")
+  SUCCEEDED @map("succeeded")
+  FAILED    @map("failed")
+
+  @@map("payment_status")
+}
+
+enum PaymentProvider {
+  PAYHERE       @map("payhere")
+  CARD          @map("card")
+  BANK_TRANSFER @map("bank_transfer")
+  MANUAL        @map("manual")
+
+  @@map("payment_provider")
+}
+
 // -----------------------------------------------------------------------------
 // Reference data
 // -----------------------------------------------------------------------------
@@ -302,7 +345,7 @@ model SyllabusSubunit {
   titleSi        String  @map("title_si") @db.VarChar(200)
   titleEn        String? @map("title_en") @db.VarChar(200)
 
-  syllabusUnit       SyllabusUnit         @relation(fields: [syllabusUnitId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  syllabusUnit       SyllabusUnit        @relation(fields: [syllabusUnitId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   courseSubunits     CourseSubunit[]
   videoChapters      VideoChapter[]
   pastPaperQuestions PastPaperQuestion[]
@@ -404,19 +447,19 @@ model MediaFile {
   sizeBytes        BigInt   @map("size_bytes")
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  uploadedBy               User?                   @relation("MediaFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  videosAsSource           Video[]                 @relation("VideoSourceFile")
-  videosAsThumbnail        Video[]                 @relation("VideoThumbnailFile")
-  studentProfilePhotos     StudentProfile[]        @relation("StudentProfilePhoto")
-  tutorProfilePhotos       TutorProfile[]          @relation("TutorProfilePhoto")
-  qualificationDocument    QualificationDocument?
-  courseThumbnails         Course[]                @relation("CourseThumbnail")
-  courseQuestionDocuments  Course[]                @relation("CourseQuestionDocument")
-  motivationalContent      MotivationalContent[]
-  lessonAttachments        LessonAttachment[]
-  pastPaperQuestionImages  PastPaperQuestion[]
-  quizQuestionImages       QuizQuestion[]
-  quizOptionImages         QuizOption[]
+  uploadedBy              User?                  @relation("MediaFileUploader", fields: [uploadedById], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  videosAsSource          Video[]                @relation("VideoSourceFile")
+  videosAsThumbnail       Video[]                @relation("VideoThumbnailFile")
+  studentProfilePhotos    StudentProfile[]       @relation("StudentProfilePhoto")
+  tutorProfilePhotos      TutorProfile[]         @relation("TutorProfilePhoto")
+  qualificationDocument   QualificationDocument?
+  courseThumbnails        Course[]               @relation("CourseThumbnail")
+  courseQuestionDocuments Course[]               @relation("CourseQuestionDocument")
+  motivationalContent     MotivationalContent[]
+  lessonAttachments       LessonAttachment[]
+  pastPaperQuestionImages PastPaperQuestion[]
+  quizQuestionImages      QuizQuestion[]
+  quizOptionImages        QuizOption[]
 
   @@map("media_files")
 }
@@ -500,12 +543,14 @@ model StudentProfile {
   createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user          User                 @relation(fields: [id, role], references: [id, role], onDelete: Cascade, onUpdate: NoAction)
-  school        School?              @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  district      District?            @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  photoFile     MediaFile?           @relation("StudentProfilePhoto", fields: [photoFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  enrolments    Enrolment[]
-  activityDays  StudyActivityDay[]
+  user             User                  @relation(fields: [id, role], references: [id, role], onDelete: Cascade, onUpdate: NoAction)
+  school           School?               @relation(fields: [schoolId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  district         District?             @relation(fields: [districtId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  photoFile        MediaFile?            @relation("StudentProfilePhoto", fields: [photoFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  enrolments       Enrolment[]
+  activityDays     StudyActivityDay[]
+  orders           Order[] // [PRICING]
+  promoRedemptions PromoCodeRedemption[] // [PRICING]
 
   @@map("student_profiles")
 }
@@ -532,6 +577,7 @@ model TutorProfile {
   qualifications TutorQualification[]
   achievements   TutorAchievement[]
   courses        Course[]
+  promoCodes     PromoCode[] // [PRICING] tutor-specific promo codes
 
   @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin, map: "tutor_profiles_display_name_trgm_idx") // [GAP] tutor search
   @@map("tutor_profiles")
@@ -614,27 +660,27 @@ model TutorAchievement {
 // -----------------------------------------------------------------------------
 
 model Course {
-  id                     BigInt                    @id @default(autoincrement()) @map("course_id")
-  tutorId                BigInt                    @map("tutor_id")
-  subjectId              Int                       @map("subject_id") @db.SmallInt
-  title                  String                    @db.VarChar(150)
-  slug                   String                    @unique @db.VarChar(160)
-  shortDescription       String?                   @map("short_description") @db.VarChar(300)
-  fullDescription        String?                   @map("full_description")
-  targetExamYear         Int?                      @map("target_exam_year") @db.SmallInt
-  targetStream           AlStream                  @default(PHYSICAL_SCIENCE) @map("target_stream")
-  medium                 MediumType                @default(SINHALA)
-  thumbnailFileId        BigInt?                   @map("thumbnail_file_id")
-  previewVideoId         BigInt?                   @unique @map("preview_video_id")
-  questionDocumentFileId BigInt?                   @map("question_document_file_id")
-  ppqDisplayMode         PpqDisplayMode            @default(BOTH) @map("ppq_display_mode")
-  status                 CourseStatus              @default(DRAFT)
-  publishedAt            DateTime?                 @map("published_at") @db.Timestamptz(6)
-  createdAt              DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt              DateTime                  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                     BigInt                   @id @default(autoincrement()) @map("course_id")
+  tutorId                BigInt                   @map("tutor_id")
+  subjectId              Int                      @map("subject_id") @db.SmallInt
+  title                  String                   @db.VarChar(150)
+  slug                   String                   @unique @db.VarChar(160)
+  shortDescription       String?                  @map("short_description") @db.VarChar(300)
+  fullDescription        String?                  @map("full_description")
+  targetExamYear         Int?                     @map("target_exam_year") @db.SmallInt
+  targetStream           AlStream                 @default(PHYSICAL_SCIENCE) @map("target_stream")
+  medium                 MediumType               @default(SINHALA)
+  thumbnailFileId        BigInt?                  @map("thumbnail_file_id")
+  previewVideoId         BigInt?                  @unique @map("preview_video_id")
+  questionDocumentFileId BigInt?                  @map("question_document_file_id")
+  ppqDisplayMode         PpqDisplayMode           @default(BOTH) @map("ppq_display_mode")
+  status                 CourseStatus             @default(DRAFT)
+  publishedAt            DateTime?                @map("published_at") @db.Timestamptz(6)
+  createdAt              DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// Maintained by the courses_search_vector_trg trigger ([GAP] migration).
-  searchVector           Unsupported("tsvector")?  @map("search_vector")
-  requiresReview         Boolean                   @default(false) @map("requires_review") // [GAP] structural change after publish (T-PUB-05)
+  searchVector           Unsupported("tsvector")? @map("search_vector")
+  requiresReview         Boolean                  @default(false) @map("requires_review") // [GAP] structural change after publish (T-PUB-05)
 
   tutor            TutorProfile            @relation(fields: [tutorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   subject          Subject                 @relation(fields: [subjectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -648,6 +694,10 @@ model Course {
   enrolments       Enrolment[]
   notifications    Notification[]
   ratingStats      CourseRatingStats? // [GAP]
+  prices           CoursePrice[] // [PRICING]
+  discounts        CourseDiscount[] // [PRICING]
+  promoCodeCourses PromoCodeCourse[] // [PRICING]
+  orderItems       OrderItem[] // [PRICING]
 
   @@index([tutorId], map: "courses_tutor_idx")
   @@index([subjectId, publishedAt(sort: Desc)], map: "courses_catalogue_idx")
@@ -908,8 +958,8 @@ model QuizOption {
   imageFileId BigInt? @map("image_file_id")
   isCorrect   Boolean @default(false) @map("is_correct")
 
-  question  QuizQuestion        @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  imageFile MediaFile?          @relation(fields: [imageFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  question   QuizQuestion        @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  imageFile  MediaFile?          @relation(fields: [imageFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   selectedIn QuizAttemptAnswer[]
 
   @@unique([questionId, id])
@@ -930,9 +980,12 @@ model Enrolment {
   enrolledAt   DateTime        @default(now()) @map("enrolled_at") @db.Timestamptz(6)
   unenrolledAt DateTime?       @map("unenrolled_at") @db.Timestamptz(6)
   completedAt  DateTime?       @map("completed_at") @db.Timestamptz(6)
+  /// [PRICING] The paid order that granted access; null = free course (or enrolled before pricing).
+  orderId      BigInt?         @map("order_id")
 
   student        StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   course         Course           @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  order          Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   lessonProgress LessonProgress[]
   quizAttempts   QuizAttempt[]
   notes          LessonNote[]
@@ -940,6 +993,7 @@ model Enrolment {
 
   @@unique([studentId, courseId], map: "one_enrolment_per_course")
   @@index([courseId])
+  @@index([orderId])
   @@map("enrolments")
 }
 
@@ -1124,4 +1178,177 @@ model Notification {
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId])
   @@map("notifications")
+}
+
+// -----------------------------------------------------------------------------
+// [PRICING] Prices, sale discounts, promo codes, orders, payments, refunds
+// (migration 20261218000000_pricing_and_payments).
+//
+// Enforced only in SQL: CHECK constraints, the two EXCLUDE "no overlapping
+// period" rules (course_prices, course_discounts), the partial unique index
+// payments_one_success, and the generated column order_items.final_amount.
+// -----------------------------------------------------------------------------
+
+/// A course's list price over a period. The row with `validTo = null` is the
+/// current price; changing the price closes it and opens a new one, so past
+/// orders keep their history. Amount 0 (or no row) means the course is free.
+model CoursePrice {
+  id        BigInt    @id @default(autoincrement()) @map("price_id")
+  courseId  BigInt    @map("course_id")
+  amount    Decimal   @db.Decimal(12, 2)
+  validFrom DateTime  @default(now()) @map("valid_from") @db.Timestamptz(6)
+  validTo   DateTime? @map("valid_to") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([courseId])
+  @@map("course_prices")
+}
+
+/// A time-boxed sale on one course, set by the team.
+model CourseDiscount {
+  id           BigInt       @id @default(autoincrement()) @map("discount_id")
+  courseId     BigInt       @map("course_id")
+  label        String?      @db.VarChar(100)
+  discountType DiscountType @map("discount_type")
+  value        Decimal      @db.Decimal(12, 2)
+  startsAt     DateTime     @map("starts_at") @db.Timestamptz(6)
+  endsAt       DateTime     @map("ends_at") @db.Timestamptz(6)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  course     Course      @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  orderItems OrderItem[]
+
+  @@index([courseId])
+  @@map("course_discounts")
+}
+
+model PromoCode {
+  id                 BigInt       @id @default(autoincrement()) @map("promo_code_id")
+  code               String       @unique @db.Citext
+  description        String?      @db.VarChar(200)
+  /// null = platform-wide code; otherwise only that tutor's courses.
+  tutorId            BigInt?      @map("tutor_id")
+  discountType       DiscountType @map("discount_type")
+  value              Decimal      @db.Decimal(12, 2)
+  scope              PromoScope   @default(SELECTED_COURSES)
+  appliesToSaleItems Boolean      @default(true) @map("applies_to_sale_items")
+  startsAt           DateTime     @default(now()) @map("starts_at") @db.Timestamptz(6)
+  endsAt             DateTime?    @map("ends_at") @db.Timestamptz(6)
+  /// null = unlimited
+  maxRedemptions     Int?         @map("max_redemptions")
+  maxPerStudent      Int          @default(1) @map("max_per_student")
+  isActive           Boolean      @default(true) @map("is_active")
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  tutor       TutorProfile?         @relation(fields: [tutorId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  courses     PromoCodeCourse[]
+  orders      Order[]
+  redemptions PromoCodeRedemption[]
+
+  @@map("promo_codes")
+}
+
+model PromoCodeCourse {
+  promoCodeId BigInt @map("promo_code_id")
+  courseId    BigInt @map("course_id")
+
+  promoCode PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  course    Course    @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([promoCodeId, courseId])
+  @@index([courseId])
+  @@map("promo_code_courses")
+}
+
+model Order {
+  id          BigInt      @id @default(autoincrement()) @map("order_id")
+  studentId   BigInt      @map("student_id")
+  promoCodeId BigInt?     @map("promo_code_id")
+  status      OrderStatus @default(PENDING)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt   DateTime    @default(dbgenerated("(now() + '00:30:00'::interval)")) @map("expires_at") @db.Timestamptz(6)
+  paidAt      DateTime?   @map("paid_at") @db.Timestamptz(6)
+  closedAt    DateTime?   @map("closed_at") @db.Timestamptz(6)
+
+  student    StudentProfile       @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  promoCode  PromoCode?           @relation(fields: [promoCodeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  items      OrderItem[]
+  redemption PromoCodeRedemption?
+  payments   Payment[]
+  enrolments Enrolment[]
+
+  @@index([studentId, createdAt(sort: Desc)])
+  @@index([status, paidAt], map: "orders_status_paid_idx") // tutor earnings
+  @@map("orders")
+}
+
+model OrderItem {
+  orderId       BigInt   @map("order_id")
+  courseId      BigInt   @map("course_id")
+  listPrice     Decimal  @map("list_price") @db.Decimal(12, 2)
+  saleDiscount  Decimal  @default(0) @map("sale_discount") @db.Decimal(12, 2)
+  promoDiscount Decimal  @default(0) @map("promo_discount") @db.Decimal(12, 2)
+  discountId    BigInt?  @map("discount_id")
+  /// GENERATED ALWAYS AS (list_price - sale_discount - promo_discount): read it, never set it.
+  finalAmount   Decimal? @default(dbgenerated("((list_price - sale_discount) - promo_discount)")) @map("final_amount") @db.Decimal(12, 2)
+
+  order    Order           @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  course   Course          @relation(fields: [courseId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  discount CourseDiscount? @relation(fields: [discountId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+
+  @@id([orderId, courseId])
+  @@index([courseId])
+  @@map("order_items")
+}
+
+model PromoCodeRedemption {
+  orderId     BigInt   @id @map("order_id")
+  promoCodeId BigInt   @map("promo_code_id")
+  studentId   BigInt   @map("student_id")
+  redeemedAt  DateTime @default(now()) @map("redeemed_at") @db.Timestamptz(6)
+
+  order     Order          @relation(fields: [orderId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  promoCode PromoCode      @relation(fields: [promoCodeId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([promoCodeId, studentId])
+  @@map("promo_code_redemptions")
+}
+
+model Payment {
+  id                BigInt          @id @default(autoincrement()) @map("payment_id")
+  orderId           BigInt          @map("order_id")
+  provider          PaymentProvider
+  providerReference String?         @map("provider_reference") @db.VarChar(120)
+  amount            Decimal         @db.Decimal(12, 2)
+  status            PaymentStatus   @default(INITIATED)
+  failureReason     String?         @map("failure_reason")
+  gatewayPayload    Json?           @map("gateway_payload") @db.JsonB
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  completedAt       DateTime?       @map("completed_at") @db.Timestamptz(6)
+
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  refunds Refund[]
+
+  @@unique([provider, providerReference])
+  @@unique([orderId], map: "payments_one_success", where: raw("status = 'succeeded'"))
+  @@index([orderId])
+  @@map("payments")
+}
+
+model Refund {
+  id                BigInt   @id @default(autoincrement()) @map("refund_id")
+  paymentId         BigInt   @map("payment_id")
+  amount            Decimal  @db.Decimal(12, 2)
+  reason            String   @db.VarChar(500)
+  providerReference String?  @map("provider_reference") @db.VarChar(120)
+  refundedBy        String?  @map("refunded_by") @db.VarChar(120)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([paymentId])
+  @@map("refunds")
 }

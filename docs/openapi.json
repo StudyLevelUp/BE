@@ -3270,6 +3270,1559 @@
         ]
       }
     },
+    "/api/v1/tutor/courses/{courseId}/pricing": {
+      "get": {
+        "operationId": "TutorPricingController_getPricing_v1",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoursePricingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Current price, sales by the team, and price history",
+        "tags": [
+          "Tutor: pricing and earnings"
+        ]
+      }
+    },
+    "/api/v1/tutor/courses/{courseId}/price": {
+      "put": {
+        "description": "Allowed in any course status. 0 makes the course free. Orders already placed keep their price.",
+        "operationId": "TutorPricingController_setPrice_v1",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCoursePriceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CoursePricingDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Set the list price (LKR) from now on",
+        "tags": [
+          "Tutor: pricing and earnings"
+        ]
+      }
+    },
+    "/api/v1/tutor/earnings": {
+      "get": {
+        "description": "Paid orders only (refunded orders excluded), after discounts, by Sri Lankan calendar month.",
+        "operationId": "TutorPricingController_getEarnings_v1",
+        "parameters": [
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Year of the monthly chart; default: this year",
+            "schema": {
+              "minimum": 2020,
+              "maximum": 2100,
+              "example": 2026,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TutorEarningsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Income: this month, this year, monthly chart, per course",
+        "tags": [
+          "Tutor: pricing and earnings"
+        ]
+      }
+    },
+    "/api/v1/public/courses/{courseId}/pricing": {
+      "get": {
+        "operationId": "PublicPricingController_getPricing_v1",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicCoursePricingDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Price of a published course, with the running sale",
+        "tags": [
+          "Public: catalogue"
+        ]
+      }
+    },
+    "/api/v1/student/orders/quote": {
+      "post": {
+        "operationId": "StudentOrdersController_quote_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderQuoteDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "COURSE_ALREADY_OWNED, COURSE_IS_FREE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PROMO_CODE_INVALID, PROMO_CODE_EXHAUSTED, PROMO_CODE_NOT_APPLICABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Price courses with sales and an optional promo code (nothing saved)",
+        "tags": [
+          "Student: orders"
+        ]
+      }
+    },
+    "/api/v1/student/orders": {
+      "post": {
+        "description": "The order is PENDING for 30 minutes until paid. A total of 0 is paid at once and enrols the student.",
+        "operationId": "StudentOrdersController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Place an order",
+        "tags": [
+          "Student: orders"
+        ]
+      },
+      "get": {
+        "operationId": "StudentOrdersController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "meta"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "My orders, newest first",
+        "tags": [
+          "Student: orders"
+        ]
+      }
+    },
+    "/api/v1/student/orders/{orderId}": {
+      "get": {
+        "operationId": "StudentOrdersController_get_v1",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "One of my orders",
+        "tags": [
+          "Student: orders"
+        ]
+      }
+    },
+    "/api/v1/student/orders/{orderId}/cancel": {
+      "post": {
+        "operationId": "StudentOrdersController_cancel_v1",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_CANCELLABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Cancel an unpaid order",
+        "tags": [
+          "Student: orders"
+        ]
+      }
+    },
+    "/api/v1/backoffice/courses/{courseId}/discounts": {
+      "get": {
+        "operationId": "BackofficePricingController_listDiscounts_v1",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CourseDiscountDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Sales of a course, newest first",
+        "tags": [
+          "Back office: pricing"
+        ]
+      },
+      "post": {
+        "operationId": "BackofficePricingController_createDiscount_v1",
+        "parameters": [
+          {
+            "name": "courseId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCourseDiscountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDiscountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PERIOD_OVERLAP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Put a course on sale for a period",
+        "tags": [
+          "Back office: pricing"
+        ]
+      }
+    },
+    "/api/v1/backoffice/discounts/{discountId}": {
+      "patch": {
+        "operationId": "BackofficePricingController_updateDiscount_v1",
+        "parameters": [
+          {
+            "name": "discountId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCourseDiscountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDiscountDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PERIOD_OVERLAP",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Change a sale",
+        "tags": [
+          "Back office: pricing"
+        ]
+      },
+      "delete": {
+        "description": "A sale that orders already used is ended now instead.",
+        "operationId": "BackofficePricingController_removeDiscount_v1",
+        "parameters": [
+          {
+            "name": "discountId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Delete a sale",
+        "tags": [
+          "Back office: pricing"
+        ]
+      }
+    },
+    "/api/v1/backoffice/promo-codes": {
+      "get": {
+        "operationId": "BackofficePricingController_listPromoCodes_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Part of the code",
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{1,40}$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "meta"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PromoCodeDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Promo codes, newest first",
+        "tags": [
+          "Back office: pricing"
+        ]
+      },
+      "post": {
+        "description": "Platform-wide, or limited to one tutor (`tutorId`); for all courses or selected ones.",
+        "operationId": "BackofficePricingController_createPromoCode_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePromoCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoCodeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The code is taken",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Create a promo code",
+        "tags": [
+          "Back office: pricing"
+        ]
+      }
+    },
+    "/api/v1/backoffice/promo-codes/{promoCodeId}": {
+      "get": {
+        "operationId": "BackofficePricingController_getPromoCode_v1",
+        "parameters": [
+          {
+            "name": "promoCodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoCodeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "A promo code",
+        "tags": [
+          "Back office: pricing"
+        ]
+      },
+      "patch": {
+        "operationId": "BackofficePricingController_updatePromoCode_v1",
+        "parameters": [
+          {
+            "name": "promoCodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePromoCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PromoCodeDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Change or (de)activate a promo code",
+        "tags": [
+          "Back office: pricing"
+        ]
+      },
+      "delete": {
+        "operationId": "BackofficePricingController_removePromoCode_v1",
+        "parameters": [
+          {
+            "name": "promoCodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROMO_CODE_IN_USE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Delete a promo code no order has used",
+        "tags": [
+          "Back office: pricing"
+        ]
+      }
+    },
+    "/api/v1/backoffice/orders": {
+      "get": {
+        "operationId": "BackofficeOrdersController_list_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "PAID",
+                "FAILED",
+                "CANCELLED",
+                "REFUNDED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "meta"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BackofficeOrderDto"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMetaDto"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Orders, newest first, filterable by status",
+        "tags": [
+          "Back office: orders"
+        ]
+      }
+    },
+    "/api/v1/backoffice/orders/{orderId}": {
+      "get": {
+        "operationId": "BackofficeOrdersController_get_v1",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackofficeOrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "An order with its payments and refunds",
+        "tags": [
+          "Back office: orders"
+        ]
+      }
+    },
+    "/api/v1/backoffice/orders/{orderId}/payments": {
+      "post": {
+        "description": "The amount must equal the order total. The order is paid and the student enrolled.",
+        "operationId": "BackofficeOrdersController_recordPayment_v1",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordPaymentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackofficeOrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ORDER_NOT_PAYABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "PAYMENT_AMOUNT_MISMATCH",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Record a payment received (bank transfer, cash, ...)",
+        "tags": [
+          "Back office: orders"
+        ]
+      }
+    },
+    "/api/v1/backoffice/payments/{paymentId}/refunds": {
+      "post": {
+        "description": "A full refund makes the order REFUNDED and removes the student’s access.",
+        "operationId": "BackofficeOrdersController_refund_v1",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRefundDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackofficeOrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "REFUND_NOT_ALLOWED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Refund all or part of a payment",
+        "tags": [
+          "Back office: orders"
+        ]
+      }
+    },
     "/api/v1/tutor/courses/{courseId}/quizzes": {
       "get": {
         "operationId": "QuizBuilderController_list_v1",
@@ -16063,6 +17616,1212 @@
           "body"
         ]
       },
+      "SaleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountType": {
+            "enum": [
+              "PERCENT",
+              "FIXED_AMOUNT"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "description": "Percent (1-100) or LKR"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "discountType",
+          "value",
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "PriceHistoryEntryDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "validTo": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "null: the current price"
+          }
+        },
+        "required": [
+          "amount",
+          "validFrom",
+          "validTo"
+        ]
+      },
+      "CoursePricingDto": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "example": "42"
+          },
+          "currency": {
+            "type": "string",
+            "example": "LKR"
+          },
+          "amount": {
+            "type": "number",
+            "example": 2500,
+            "description": "Current list price; 0 when free or never set"
+          },
+          "isFree": {
+            "type": "boolean"
+          },
+          "priceSet": {
+            "type": "boolean",
+            "description": "False until the tutor sets a price"
+          },
+          "validFrom": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "activeSale": {
+            "nullable": true,
+            "description": "Sale running now",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleDto"
+              }
+            ]
+          },
+          "effectivePrice": {
+            "type": "number",
+            "example": 2500,
+            "description": "What a student pays now before promo codes"
+          },
+          "upcomingSales": {
+            "description": "Sales that have not started yet",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SaleDto"
+            }
+          },
+          "history": {
+            "description": "Newest first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceHistoryEntryDto"
+            }
+          }
+        },
+        "required": [
+          "courseId",
+          "currency",
+          "amount",
+          "isFree",
+          "priceSet",
+          "validFrom",
+          "activeSale",
+          "effectivePrice",
+          "upcomingSales",
+          "history"
+        ]
+      },
+      "SetCoursePriceDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "example": 2500,
+            "description": "List price in LKR, up to two decimals. 0 makes the course free."
+          }
+        },
+        "required": [
+          "amount"
+        ]
+      },
+      "PeriodIncomeDto": {
+        "type": "object",
+        "properties": {
+          "income": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "sales": {
+            "type": "number",
+            "description": "Courses sold"
+          }
+        },
+        "required": [
+          "income",
+          "sales"
+        ]
+      },
+      "MonthlyIncomeDto": {
+        "type": "object",
+        "properties": {
+          "income": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "sales": {
+            "type": "number",
+            "description": "Courses sold"
+          },
+          "month": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 12
+          }
+        },
+        "required": [
+          "income",
+          "sales",
+          "month"
+        ]
+      },
+      "CourseEarningsDto": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "example": "42"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "SUBMITTED",
+              "CHANGES_REQUESTED",
+              "PUBLISHED",
+              "UNPUBLISHED"
+            ],
+            "type": "string"
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "subject": {
+            "$ref": "#/components/schemas/SubjectDto"
+          },
+          "currentPrice": {
+            "type": "number",
+            "example": 2500,
+            "description": "Current list price"
+          },
+          "sales": {
+            "type": "number",
+            "description": "All-time sales"
+          },
+          "income": {
+            "type": "number",
+            "example": 2500,
+            "description": "All-time income"
+          },
+          "yearSales": {
+            "type": "number",
+            "description": "Sales in the selected year"
+          },
+          "yearIncome": {
+            "type": "number",
+            "example": 2500,
+            "description": "Income in the selected year"
+          }
+        },
+        "required": [
+          "courseId",
+          "title",
+          "status",
+          "thumbnailUrl",
+          "subject",
+          "currentPrice",
+          "sales",
+          "income",
+          "yearSales",
+          "yearIncome"
+        ]
+      },
+      "TutorEarningsDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "LKR"
+          },
+          "year": {
+            "type": "number",
+            "description": "Year of `monthly` and of the per-course year figures"
+          },
+          "availableYears": {
+            "description": "Years with sales, plus this year, newest first",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "thisMonth": {
+            "$ref": "#/components/schemas/PeriodIncomeDto"
+          },
+          "lastMonth": {
+            "$ref": "#/components/schemas/PeriodIncomeDto"
+          },
+          "thisYear": {
+            "$ref": "#/components/schemas/PeriodIncomeDto"
+          },
+          "lastYear": {
+            "$ref": "#/components/schemas/PeriodIncomeDto"
+          },
+          "allTime": {
+            "$ref": "#/components/schemas/PeriodIncomeDto"
+          },
+          "selectedYear": {
+            "description": "Total of the selected year",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PeriodIncomeDto"
+              }
+            ]
+          },
+          "monthly": {
+            "description": "Always 12 entries, January first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlyIncomeDto"
+            }
+          },
+          "courses": {
+            "description": "Every course, highest income first",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CourseEarningsDto"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "year",
+          "availableYears",
+          "thisMonth",
+          "lastMonth",
+          "thisYear",
+          "lastYear",
+          "allTime",
+          "selectedYear",
+          "monthly",
+          "courses"
+        ]
+      },
+      "PublicCoursePricingDto": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "example": "42"
+          },
+          "currency": {
+            "type": "string",
+            "example": "LKR"
+          },
+          "listPrice": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "isFree": {
+            "type": "boolean"
+          },
+          "sale": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SaleDto"
+              }
+            ]
+          },
+          "price": {
+            "type": "number",
+            "example": 2500,
+            "description": "Price after the sale"
+          }
+        },
+        "required": [
+          "courseId",
+          "currency",
+          "listPrice",
+          "isFree",
+          "sale",
+          "price"
+        ]
+      },
+      "OrderRequestDto": {
+        "type": "object",
+        "properties": {
+          "courseIds": {
+            "uniqueItems": true,
+            "minItems": 1,
+            "maxItems": 10,
+            "example": [
+              "12"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "promoCode": {
+            "type": "string",
+            "example": "AL2027"
+          }
+        },
+        "required": [
+          "courseIds"
+        ]
+      },
+      "OrderLineDto": {
+        "type": "object",
+        "properties": {
+          "courseId": {
+            "type": "string",
+            "example": "42"
+          },
+          "title": {
+            "type": "string"
+          },
+          "listPrice": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "saleDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "promoDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "finalAmount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          }
+        },
+        "required": [
+          "courseId",
+          "title",
+          "listPrice",
+          "saleDiscount",
+          "promoDiscount",
+          "finalAmount"
+        ]
+      },
+      "OrderQuoteDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "LKR"
+          },
+          "subtotal": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "saleDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "promoDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "total": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineDto"
+            }
+          },
+          "promoCode": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "currency",
+          "subtotal",
+          "saleDiscount",
+          "promoDiscount",
+          "total",
+          "items",
+          "promoCode"
+        ]
+      },
+      "OrderDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "LKR"
+          },
+          "subtotal": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "saleDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "promoDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "total": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineDto"
+            }
+          },
+          "promoCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "PAID",
+              "FAILED",
+              "CANCELLED",
+              "REFUNDED"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "A pending order must be paid by then"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "currency",
+          "subtotal",
+          "saleDiscount",
+          "promoDiscount",
+          "total",
+          "items",
+          "promoCode",
+          "id",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "paidAt",
+          "closedAt"
+        ]
+      },
+      "CourseDiscountDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountType": {
+            "enum": [
+              "PERCENT",
+              "FIXED_AMOUNT"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "description": "Percent (1-100) or LKR"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "courseId": {
+            "type": "string",
+            "example": "42"
+          },
+          "courseTitle": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "discountType",
+          "value",
+          "startsAt",
+          "endsAt",
+          "courseId",
+          "courseTitle",
+          "createdAt"
+        ]
+      },
+      "CreateCourseDiscountDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "example": "Avurudu sale",
+            "maxLength": 100
+          },
+          "discountType": {
+            "enum": [
+              "PERCENT",
+              "FIXED_AMOUNT"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000000,
+            "example": 20,
+            "description": "Percent (1-100) or LKR"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "discountType",
+          "value",
+          "startsAt",
+          "endsAt"
+        ]
+      },
+      "UpdateCourseDiscountDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountType": {
+            "enum": [
+              "PERCENT",
+              "FIXED_AMOUNT"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000000
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        }
+      },
+      "PromoCodeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "tutorId": {
+            "type": "string",
+            "nullable": true,
+            "example": "42",
+            "description": "null: platform-wide"
+          },
+          "discountType": {
+            "enum": [
+              "PERCENT",
+              "FIXED_AMOUNT"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number"
+          },
+          "scope": {
+            "enum": [
+              "ALL_COURSES",
+              "SELECTED_COURSES"
+            ],
+            "type": "string"
+          },
+          "courseIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "appliesToSaleItems": {
+            "type": "boolean"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "maxRedemptions": {
+            "type": "number",
+            "nullable": true
+          },
+          "maxPerStudent": {
+            "type": "number"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "redemptionCount": {
+            "type": "number",
+            "description": "Paid orders that used the code"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "description",
+          "discountType",
+          "value",
+          "scope",
+          "courseIds",
+          "appliesToSaleItems",
+          "startsAt",
+          "endsAt",
+          "maxRedemptions",
+          "maxPerStudent",
+          "isActive",
+          "redemptionCount",
+          "createdAt"
+        ]
+      },
+      "CreatePromoCodeDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "AL2027",
+            "description": "Letters, digits, - and _; stored upper-case"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
+          "tutorId": {
+            "type": "string",
+            "nullable": true,
+            "example": "3",
+            "description": "Only this tutor's courses; omit for a platform-wide code"
+          },
+          "discountType": {
+            "enum": [
+              "PERCENT",
+              "FIXED_AMOUNT"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000000,
+            "example": 10,
+            "description": "Percent (1-100) or LKR off each eligible course"
+          },
+          "scope": {
+            "enum": [
+              "ALL_COURSES",
+              "SELECTED_COURSES"
+            ],
+            "type": "string",
+            "default": "SELECTED_COURSES"
+          },
+          "courseIds": {
+            "uniqueItems": true,
+            "maxItems": 200,
+            "description": "Required for SELECTED_COURSES",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "appliesToSaleItems": {
+            "type": "boolean",
+            "default": true,
+            "description": "Also usable on courses already on sale"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "Default: now"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true,
+            "description": "null: no end"
+          },
+          "maxRedemptions": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1,
+            "description": "null: unlimited"
+          },
+          "maxPerStudent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 1
+          },
+          "isActive": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "code",
+          "discountType",
+          "value"
+        ]
+      },
+      "UpdatePromoCodeDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "discountType": {
+            "enum": [
+              "PERCENT",
+              "FIXED_AMOUNT"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "minimum": 0.01,
+            "maximum": 1000000
+          },
+          "scope": {
+            "enum": [
+              "ALL_COURSES",
+              "SELECTED_COURSES"
+            ],
+            "type": "string"
+          },
+          "courseIds": {
+            "uniqueItems": true,
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "appliesToSaleItems": {
+            "type": "boolean"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "maxRedemptions": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 1
+          },
+          "maxPerStudent": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "OrderStudentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "fullName",
+          "phone"
+        ]
+      },
+      "RefundDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "amount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "providerReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "refundedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "reason",
+          "providerReference",
+          "refundedBy",
+          "createdAt"
+        ]
+      },
+      "PaymentDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "provider": {
+            "enum": [
+              "PAYHERE",
+              "CARD",
+              "BANK_TRANSFER",
+              "MANUAL"
+            ],
+            "type": "string"
+          },
+          "providerReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "amount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "status": {
+            "enum": [
+              "INITIATED",
+              "SUCCEEDED",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "failureReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "completedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "refunds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RefundDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "provider",
+          "providerReference",
+          "amount",
+          "status",
+          "failureReason",
+          "createdAt",
+          "completedAt",
+          "refunds"
+        ]
+      },
+      "BackofficeOrderDto": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string",
+            "example": "LKR"
+          },
+          "subtotal": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "saleDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "promoDiscount": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "total": {
+            "type": "number",
+            "example": 2500,
+            "description": "LKR"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderLineDto"
+            }
+          },
+          "promoCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "PAID",
+              "FAILED",
+              "CANCELLED",
+              "REFUNDED"
+            ],
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "A pending order must be paid by then"
+          },
+          "paidAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "closedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "student": {
+            "$ref": "#/components/schemas/OrderStudentDto"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentDto"
+            }
+          }
+        },
+        "required": [
+          "currency",
+          "subtotal",
+          "saleDiscount",
+          "promoDiscount",
+          "total",
+          "items",
+          "promoCode",
+          "id",
+          "status",
+          "createdAt",
+          "expiresAt",
+          "paidAt",
+          "closedAt",
+          "student",
+          "payments"
+        ]
+      },
+      "RecordPaymentDto": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "enum": [
+              "PAYHERE",
+              "CARD",
+              "BANK_TRANSFER",
+              "MANUAL"
+            ],
+            "type": "string",
+            "example": "BANK_TRANSFER"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "example": 2000,
+            "description": "Must equal the order total"
+          },
+          "providerReference": {
+            "type": "string",
+            "example": "BOC-2026-12-18-0042",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "provider",
+          "amount"
+        ]
+      },
+      "CreateRefundDto": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number",
+            "minimum": 0.01,
+            "example": 2000
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "providerReference": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "amount",
+          "reason"
+        ]
+      },
       "TutorQuizSummaryDto": {
         "type": "object",
         "properties": {
@@ -17723,6 +20482,10 @@
           "lessonCount": {
             "type": "number"
           },
+          "price": {
+            "type": "number",
+            "description": "Current list price in LKR; 0 = free"
+          },
           "publishedAt": {
             "format": "date-time",
             "type": "string",
@@ -17745,6 +20508,7 @@
           "averageRating",
           "ratingCount",
           "lessonCount",
+          "price",
           "publishedAt",
           "updatedAt"
         ]
@@ -17816,6 +20580,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "example": 2500,
+            "description": "List price in LKR (0 = free). Change it later with PUT /tutor/courses/{id}/price."
           }
         },
         "required": [
@@ -17925,6 +20696,10 @@
           "lessonCount": {
             "type": "number"
           },
+          "price": {
+            "type": "number",
+            "description": "Current list price in LKR; 0 = free"
+          },
           "publishedAt": {
             "format": "date-time",
             "type": "string",
@@ -18024,6 +20799,7 @@
           "averageRating",
           "ratingCount",
           "lessonCount",
+          "price",
           "publishedAt",
           "updatedAt",
           "shortDescription",

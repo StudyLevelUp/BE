@@ -6,6 +6,7 @@ import { toDto } from '../../common/serialization/serialization';
 import { Prisma } from '../../generated/prisma/client';
 import { CourseStatus, EnrolmentStatus } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
+import { CoursePricingService } from '../pricing/course-pricing.service';
 import { CourseCompletionService } from '../progress/course-completion.service';
 import { EnrolmentDto } from './dto/enrolment.dto';
 
@@ -24,7 +25,11 @@ export interface EnrolResult {
   created: boolean;
 }
 
-/** Free enrolment (S-ENR-01..04): idempotent enrol, unenrol, re-enrol. */
+/**
+ * Free enrolment (S-ENR-01..04): idempotent enrol, unenrol, re-enrol. A paid
+ * course is bought with an order instead (pricing module); a student who
+ * already had an enrolment may always re-enrol.
+ */
 @Injectable()
 export class EnrolmentsService {
   private readonly logger = new Logger(EnrolmentsService.name);
@@ -32,6 +37,7 @@ export class EnrolmentsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly completion: CourseCompletionService,
+    private readonly pricing: CoursePricingService,
   ) {}
 
   /**
@@ -69,6 +75,13 @@ export class EnrolmentsService {
             );
           }
           throw AppException.notFound('We could not find that course.');
+        }
+
+        if (!existing && (await this.pricing.isPaid(courseId, tx))) {
+          throw AppException.conflict(
+            ErrorCode.COURSE_REQUIRES_PURCHASE,
+            'This course is paid. Buy it to enrol.',
+          );
         }
 
         if (existing) {

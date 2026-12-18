@@ -1,6 +1,15 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Expose } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  Max,
+  Min,
+} from 'class-validator';
 import { ExposeId, ExposeNested } from '../../../common/serialization/expose';
 import { IsSafeText, IsSafeTextEach } from '../../../common/validation/validators';
 import {
@@ -12,6 +21,7 @@ import {
 } from '../../../generated/prisma/enums';
 import { VideoStatusDto } from '../../media/dto/video.dto';
 import { SubjectDto } from '../../subjects/dto/reference.dto';
+import { MAX_COURSE_PRICE } from '../../pricing/pricing-math';
 import type { ReadinessKey } from '../course-readiness';
 
 export const MAX_LEARNING_OUTCOMES = 20;
@@ -70,6 +80,19 @@ export class CreateCourseDto {
   @ArrayMaxSize(MAX_LEARNING_OUTCOMES)
   @IsSafeTextEach(2, 300)
   learningOutcomes?: string[];
+
+  @ApiPropertyOptional({
+    example: 2500,
+    minimum: 0,
+    maximum: MAX_COURSE_PRICE,
+    description:
+      'List price in LKR (0 = free). Change it later with PUT /tutor/courses/{id}/price.',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2, allowNaN: false, allowInfinity: false })
+  @Min(0)
+  @Max(MAX_COURSE_PRICE)
+  price?: number;
 }
 
 /**
@@ -119,6 +142,7 @@ export class TutorCourseSummaryDto {
   @ApiProperty() @Expose() averageRating!: number;
   @ApiProperty() @Expose() ratingCount!: number;
   @ApiProperty() @Expose() lessonCount!: number;
+  @ApiProperty({ description: 'Current list price in LKR; 0 = free' }) @Expose() price!: number;
   @ApiProperty({ nullable: true, type: Date }) @Expose() publishedAt!: Date | null;
   @ApiProperty() @Expose() updatedAt!: Date;
 }

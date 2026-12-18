@@ -8,7 +8,9 @@
  * past-paper questions; 1 draft course; 1 "coming soon" course; a required
  * quiz with 10 MCQs (plus a smaller one on the second course, which also
  * needs one to be publishable, and a practice quiz); 3 students with
- * enrolments, progress, quiz attempts and reviews; motivational quotes.
+ * enrolments, progress, quiz attempts and reviews; course prices, a
+ * WELCOME10 promo code and the paid orders behind the enrolments;
+ * motivational quotes.
  *
  * Seeded videos are database rows only. Run scripts/dev/demo-videos.sh to put
  * test-pattern HLS in storage for them, or upload a real video through the
@@ -28,8 +30,13 @@ import {
   CompletionMethod,
   ContentPlacement,
   CourseStatus,
+  DiscountType,
   LessonVisibility,
+  OrderStatus,
+  PaymentProvider,
+  PaymentStatus,
   PpqDisplayMode,
+  PromoScope,
   QualificationType,
   QuizStatus,
   ReportCategory,
@@ -62,6 +69,48 @@ const ARGON2_OPTIONS = {
 const DAY_MS = 86_400_000;
 const now = new Date();
 const daysAgo = (days: number): Date => new Date(now.getTime() - days * DAY_MS);
+
+/** A paid order (bank transfer) for one course, linked to an existing enrolment. */
+async function createPaidOrder(
+  tx: Prisma.TransactionClient,
+  studentId: bigint,
+  enrolmentId: bigint,
+  courseId: bigint,
+  listPrice: number,
+  paidAt: Date,
+  promo?: { promoCodeId: bigint; percent: number },
+): Promise<void> {
+  const promoDiscount = promo ? Math.round(listPrice * promo.percent) / 100 : 0;
+  const order = await tx.order.create({
+    data: {
+      studentId,
+      promoCodeId: promo?.promoCodeId ?? null,
+      status: OrderStatus.PAID,
+      createdAt: paidAt,
+      expiresAt: new Date(paidAt.getTime() + 30 * 60_000),
+      paidAt,
+      closedAt: paidAt,
+      items: { create: { courseId, listPrice, promoDiscount } },
+      payments: {
+        create: {
+          provider: PaymentProvider.BANK_TRANSFER,
+          providerReference: `SEED-${studentId}-${courseId}`,
+          amount: listPrice - promoDiscount,
+          status: PaymentStatus.SUCCEEDED,
+          createdAt: paidAt,
+          completedAt: paidAt,
+        },
+      },
+    },
+    select: { id: true },
+  });
+  if (promo) {
+    await tx.promoCodeRedemption.create({
+      data: { orderId: order.id, promoCodeId: promo.promoCodeId, studentId, redeemedAt: paidAt },
+    });
+  }
+  await tx.enrolment.update({ where: { id: enrolmentId }, data: { orderId: order.id } });
+}
 
 // ---------------------------------------------------------------------------
 // Content definitions
@@ -1236,6 +1285,32 @@ async function main(): Promise<void> {
         });
         await completeLessons(tx, tharinduMaths.id, maths.lessonIds, 18);
         await createAttempt(tx, tharinduMaths.id, mathsQuiz, 1, 5, 8);
+
+        // --- Pricing: list prices, a promo code and the paid orders behind the enrolments
+        await tx.coursePrice.createMany({
+          data: [
+            { courseId: physics.id, amount: 3500, validFrom: daysAgo(90) },
+            { courseId: maths.id, amount: 2500, validFrom: daysAgo(90) },
+          ],
+        });
+        const welcomePromo = await tx.promoCode.create({
+          data: {
+            code: 'WELCOME10',
+            description: 'Pilot welcome: 10% off any course',
+            discountType: DiscountType.PERCENT,
+            value: 10,
+            scope: PromoScope.ALL_COURSES,
+            startsAt: daysAgo(90),
+          },
+          select: { id: true },
+        });
+        await createPaidOrder(tx, kasun, kasunPhysics.id, physics.id, 3500, daysAgo(40));
+        await createPaidOrder(tx, nimali, nimaliPhysics.id, physics.id, 3500, daysAgo(25), {
+          promoCodeId: welcomePromo.id,
+          percent: 10,
+        });
+        await createPaidOrder(tx, nimali, nimaliMaths.id, maths.id, 2500, daysAgo(15));
+        await createPaidOrder(tx, tharindu, tharinduMaths.id, maths.id, 2500, daysAgo(20));
 
         const kasunReview = await tx.courseReview.create({
           data: {

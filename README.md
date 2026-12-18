@@ -725,6 +725,40 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | PATCH | `/api/v1/backoffice/quotes/:quoteId` | Admin · `content:manage` | S-CAT-06 | Edit, show or hide a motivational quote |
 | DELETE | `/api/v1/backoffice/quotes/:quoteId` | Admin · `content:manage` | S-CAT-06 | Delete a motivational quote |
 
+#### Pricing, orders and earnings
+
+Tutors set the list price of their courses (LKR; 0 or no price = free). The
+team runs time-boxed **sales** on a course and creates **promo codes**
+(platform-wide or for one tutor; all courses or selected ones). A sale comes
+off the list price first, then the promo code comes off what is left; a
+fixed-amount promo applies to each eligible course. Students enrol in free
+courses as before; a paid course needs an order (`POST /student/enrolment`
+answers 409 `COURSE_REQUIRES_PURCHASE`, except for students re-enrolling).
+No payment gateway is connected yet: the team confirms a bank transfer or
+other payment in the back office, which marks the order paid and enrols the
+student. Tutor earnings count paid orders, after discounts; a fully refunded
+order drops out and removes the student's access.
+
+| Method | Path | Access · permission | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/public/courses/:courseId/pricing` | Public | Price of a published course with the running sale |
+| GET | `/api/v1/tutor/courses/:courseId/pricing` | Tutor (own) · `course:read:own` | Current price, sales, price history |
+| PUT | `/api/v1/tutor/courses/:courseId/price` | Tutor (own) · `course:price:own` | Set the list price from now on (any course status) |
+| GET | `/api/v1/tutor/earnings?year=` | Tutor · `earnings:read:own` | This/last month, this/last year, all time, 12-month chart, per-course income and sales |
+| POST | `/api/v1/student/orders/quote` | Student · `order:create` | Price courses with sales and a promo code (nothing saved) |
+| POST | `/api/v1/student/orders` | Student · `order:create` | Place an order (pending 30 min; a zero total is paid at once) |
+| GET | `/api/v1/student/orders` | Student · `order:read:own` | My orders |
+| GET | `/api/v1/student/orders/:orderId` | Student · `order:read:own` | One of my orders |
+| POST | `/api/v1/student/orders/:orderId/cancel` | Student · `order:create` | Cancel an unpaid order |
+| GET, POST | `/api/v1/backoffice/courses/:courseId/discounts` | Admin · `pricing:manage` | Sales of a course; start a sale (no overlapping periods) |
+| PATCH, DELETE | `/api/v1/backoffice/discounts/:discountId` | Admin · `pricing:manage` | Change or remove a sale (a used sale is ended instead) |
+| GET, POST | `/api/v1/backoffice/promo-codes` | Admin · `pricing:manage` | List or create promo codes |
+| GET, PATCH, DELETE | `/api/v1/backoffice/promo-codes/:promoCodeId` | Admin · `pricing:manage` | Read, change/deactivate, or delete an unused code |
+| GET | `/api/v1/backoffice/orders` | Admin · `order:manage` | Orders, filterable by status |
+| GET | `/api/v1/backoffice/orders/:orderId` | Admin · `order:manage` | An order with payments and refunds |
+| POST | `/api/v1/backoffice/orders/:orderId/payments` | Admin · `order:manage` | Record a received payment: order paid, student enrolled |
+| POST | `/api/v1/backoffice/payments/:paymentId/refunds` | Admin · `order:manage` | Refund all or part of a payment |
+
 ---
 
 ## 8. Email delivery (not in the pilot)

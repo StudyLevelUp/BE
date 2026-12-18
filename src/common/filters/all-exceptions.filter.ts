@@ -109,6 +109,13 @@ export function mapPrismaError(
       };
     case 'P2010':
     case 'P2039':
+      if (extractSqlState(error.meta) === '23P01') {
+        return {
+          statusCode: HttpStatus.CONFLICT,
+          code: ErrorCode.PERIOD_OVERLAP,
+          message: 'This period overlaps another one for the same course.',
+        };
+      }
       if (extractSqlState(error.meta) === '23514') {
         return {
           statusCode: HttpStatus.BAD_REQUEST,

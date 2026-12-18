@@ -18,6 +18,7 @@ import { HealthModule } from './modules/health/health.module';
 import { InsightsModule } from './modules/insights/insights.module';
 import { MediaModule } from './modules/media/media.module';
 import { StorageModule } from './modules/media/storage/storage.module';
+import { PricingModule } from './modules/pricing/pricing.module';
 import { PastPaperQuestionsModule } from './modules/past-paper-questions/past-paper-questions.module';
 import { ProgressModule } from './modules/progress/progress.module';
 import { QualificationsModule } from './modules/qualifications/qualifications.module';
@@ -65,6 +66,7 @@ import { PrismaModule } from './prisma/prisma.module';
     ChaptersModule,
     PastPaperQuestionsModule,
     InsightsModule,
+    PricingModule,
     BackofficeModule,
     HealthModule,
   ],

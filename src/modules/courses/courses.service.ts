@@ -14,6 +14,7 @@ import { ImageUploadService } from '../media/images/image-upload.service';
 import { MediaFilesService } from '../media/media-files.service';
 import { MediaUrlService } from '../media/media-url.service';
 import { VideoLibraryService } from '../media/video/video-library.service';
+import { CoursePricingService } from '../pricing/course-pricing.service';
 import { assertNoQuizAttempts, collectScopeMedia } from './content-scope';
 import { slugBase, slugWithSuffix } from './course-slug';
 import {
@@ -75,6 +76,7 @@ export class CoursesService {
     private readonly files: MediaFilesService,
     private readonly mediaUrls: MediaUrlService,
     private readonly videos: VideoLibraryService,
+    private readonly pricing: CoursePricingService,
   ) {}
 
   /** T-CRS-06: status, enrolments and rating of each of my courses, newest first. */
@@ -84,10 +86,14 @@ export class CoursesService {
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       select: summarySelect,
     });
-    const lessonCounts = await this.lessonCounts(rows.map((row) => row.id));
+    const ids = rows.map((row) => row.id);
+    const [lessonCounts, prices] = await Promise.all([
+      this.lessonCounts(ids),
+      this.pricing.currentPrices(ids),
+    ]);
     return Promise.all(
       rows.map(async (row) =>
-        toDto(TutorCourseSummaryDto, await this.summaryData(row, lessonCounts)),
+        toDto(TutorCourseSummaryDto, await this.summaryData(row, lessonCounts, prices)),
       ),
     );
   }
@@ -127,6 +133,7 @@ export class CoursesService {
             select: { id: true },
           });
           await this.writeOutcomes(tx, course.id, dto.learningOutcomes ?? []);
+          if (dto.price !== undefined) await this.pricing.writePrice(tx, course.id, dto.price);
           return course.id;
         });
         return this.get(id);
@@ -146,7 +153,8 @@ export class CoursesService {
       select: detailSelect,
     });
     const lessonCounts = await this.lessonCounts([row.id], db);
-    const summary = await this.summaryData(row, lessonCounts);
+    const prices = await this.pricing.currentPrices([row.id], db);
+    const summary = await this.summaryData(row, lessonCounts, prices);
     return toDto(TutorCourseDto, {
       ...summary,
       shortDescription: row.shortDescription,
@@ -387,7 +395,11 @@ export class CoursesService {
     return new Map(rows.map((row) => [row.courseId, row.count]));
   }
 
-  private async summaryData(row: SummaryRow, lessonCounts: ReadonlyMap<bigint, number>) {
+  private async summaryData(
+    row: SummaryRow,
+    lessonCounts: ReadonlyMap<bigint, number>,
+    prices: ReadonlyMap<bigint, Prisma.Decimal>,
+  ) {
     return {
       id: row.id,
       title: row.title,
@@ -400,6 +412,7 @@ export class CoursesService {
       averageRating: decimalToNumber(row.ratingStats?.averageRating) ?? 0,
       ratingCount: row.ratingStats?.ratingCount ?? 0,
       lessonCount: lessonCounts.get(row.id) ?? 0,
+      price: prices.get(row.id)?.toNumber() ?? 0,
       publishedAt: row.publishedAt,
       updatedAt: row.updatedAt,
     };
