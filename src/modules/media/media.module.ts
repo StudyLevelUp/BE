@@ -48,6 +48,7 @@ import { WebhookVideoProcessingProvider } from './video/webhook-video-processing
         status: VideoStatusService,
       ) => {
         const video = config.get('video', { infer: true });
+        const { isProduction } = config.get('app', { infer: true });
         switch (video.provider) {
           case 'local':
             return new LocalVideoProcessingProvider(storage, status);
@@ -55,6 +56,7 @@ import { WebhookVideoProcessingProvider } from './video/webhook-video-processing
             return new FfmpegVideoProcessingProvider(storage, status, {
               ffmpeg: video.ffmpegPath,
               ffprobe: video.ffprobePath,
+              requireOnStart: isProduction,
             });
           case 'webhook':
             return new WebhookVideoProcessingProvider();

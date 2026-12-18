@@ -26,6 +26,11 @@ export function createPrismaClient(db: AppConfig['database'], logQueries = false
   const base = new PrismaClient({
     adapter,
     log: logQueries ? ['query', 'warn'] : ['warn'],
+    // Prisma's default (5 s) aborts short interactive transactions (refresh,
+    // login) when the API is busy, e.g. during a video encode, or the remote
+    // DB is slow. Same limit as DATABASE_STATEMENT_TIMEOUT_MS's default.
+    // Calls that need longer pass their own timeout.
+    transactionOptions: { maxWait: 5_000, timeout: 15_000 },
   });
 
   return base.$extends(archivableQuizQuestionsExtension);

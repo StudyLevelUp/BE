@@ -1,8 +1,8 @@
 import { spawn } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, constants as osConstants, setPriority, tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { VideoQuality } from '../../../generated/prisma/enums';
 import { StorageService } from '../storage/storage.service';
 import {
@@ -24,6 +24,11 @@ const SEGMENT_SECONDS = 6;
 /** ffmpeg reads the source through a presigned URL that must outlive the encode. */
 const SOURCE_URL_TTL_SECONDS = 12 * 3600;
 const UPLOAD_CONCURRENCY = 8;
+/**
+ * Encoder threads: half the cores at most, so an encode never takes the
+ * whole machine and the API (auth, DB transactions) keeps answering.
+ */
+const ENCODE_THREADS = Math.max(1, Math.floor(availableParallelism() / 2));
 
 const CONTENT_TYPES: Record<string, string> = {
   '.m3u8': 'application/vnd.apple.mpegurl',
@@ -44,6 +49,8 @@ function ffmpegPath(...parts: string[]): string {
 export interface FfmpegPaths {
   ffmpeg: string;
   ffprobe: string;
+  /** Refuse to start when ffmpeg/ffprobe cannot be run (production). */
+  requireOnStart?: boolean;
 }
 
 interface Probe {
@@ -58,13 +65,13 @@ interface Probe {
  * presigned URL, writes a 360p/720p/1080p HLS ladder and a thumbnail to a
  * temp folder, uploads it under `videos/<id>/`, then marks the video READY.
  *
- * `start` returns at once; jobs run one at a time so encodes do not starve
- * the API. A job interrupted by a restart leaves the video PROCESSING: upload
+ * `start` returns at once; jobs run one at a time, at low CPU priority and
+ * on at most half the cores, so encodes do not starve the API. A job interrupted by a restart leaves the video PROCESSING: upload
  * it again. Fine for a single server in the first phase; move to a separate
  * worker (same code) when uploads grow.
  */
 @Injectable()
-export class FfmpegVideoProcessingProvider extends VideoProcessingProvider {
+export class FfmpegVideoProcessingProvider extends VideoProcessingProvider implements OnModuleInit {
   private readonly logger = new Logger(FfmpegVideoProcessingProvider.name);
   private queue: Promise<void> = Promise.resolve();
 
@@ -74,6 +81,29 @@ export class FfmpegVideoProcessingProvider extends VideoProcessingProvider {
     private readonly paths: FfmpegPaths,
   ) {
     super();
+  }
+
+  /**
+   * Checks at boot that ffmpeg and ffprobe run, so a wrong FFMPEG_PATH /
+   * FFPROBE_PATH (e.g. a Windows path copied into a Linux container) is
+   * reported at deploy time instead of failing every upload.
+   */
+  async onModuleInit(): Promise<void> {
+    const tools = [
+      { name: 'FFMPEG_PATH', command: this.paths.ffmpeg },
+      { name: 'FFPROBE_PATH', command: this.paths.ffprobe },
+    ];
+    for (const tool of tools) {
+      try {
+        await this.exec(tool.command, ['-version']);
+      } catch (error: unknown) {
+        const message =
+          `VIDEO_PROCESSING_PROVIDER=ffmpeg but "${tool.command}" cannot be run. ` +
+          `Install ffmpeg or fix ${tool.name} (leave it unset in Docker).`;
+        if (this.paths.requireOnStart) throw new Error(message, { cause: error });
+        this.logger.error({ err: error }, message);
+      }
+    }
   }
 
   start(request: VideoProcessingRequest): Promise<{ jobId: string | null }> {
@@ -173,7 +203,17 @@ export class FfmpegVideoProcessingProvider extends VideoProcessingProvider {
       ...rungs.map((rung, i) => `[s${i}]scale=-2:${rung.height}[v${i}]`),
     ].join(';');
 
-    const args = ['-hide_banner', '-nostats', '-y', '-i', source, '-filter_complex', filter];
+    const args = [
+      '-hide_banner',
+      '-nostats',
+      '-y',
+      '-filter_threads',
+      '1',
+      '-i',
+      source,
+      '-filter_complex',
+      filter,
+    ];
     rungs.forEach((rung, i) => {
       args.push('-map', `[v${i}]`);
       if (probe.hasAudio) args.push('-map', '0:a:0');
@@ -187,6 +227,8 @@ export class FfmpegVideoProcessingProvider extends VideoProcessingProvider {
       );
     });
     args.push(
+      '-threads',
+      String(ENCODE_THREADS),
       '-c:v',
       'libx264',
       '-preset',
@@ -279,6 +321,14 @@ export class FfmpegVideoProcessingProvider extends VideoProcessingProvider {
   private exec(command: string, args: string[]): Promise<string> {
     return new Promise((resolve, reject) => {
       const child = spawn(command, args, { windowsHide: true });
+      if (child.pid !== undefined) {
+        try {
+          // Below the API's own priority, so requests are served first.
+          setPriority(child.pid, osConstants.priority.PRIORITY_LOW);
+        } catch {
+          // Not permitted on this system: run at normal priority.
+        }
+      }
       let stdout = '';
       let stderr = '';
       child.stdout.on('data', (chunk: Buffer) => (stdout += chunk.toString()));
