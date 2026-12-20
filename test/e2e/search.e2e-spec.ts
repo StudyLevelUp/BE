@@ -28,7 +28,7 @@ describe('Course search', () => {
     // Title: "ගතිකය E2E <unique>" (Physics, 2027; lesson "බලය සහ ත්වරණය").
     const res = await s.http.get(`/public/courses/${courseId}`).expect(200);
     tag = bodyOf<{ title: string }>(res).title.split(' ').at(-1) ?? '';
-    // The fuzzy and Singlish text is rebuilt every few minutes; do it now.
+    // The search text is rebuilt every 30 seconds; do it now.
     await t.app.get(CourseSearchIndexService).rebuild([BigInt(courseId)]);
   });
 
@@ -68,5 +68,25 @@ describe('Course search', () => {
     ['an unrelated word', 'zzzz'],
   ])('does not find it by %s', async (_label, q) => {
     expect(await search(q)).toEqual([]);
+  });
+
+  it('finds a lesson renamed after the course was indexed, once the stale courses are rebuilt', async () => {
+    const lesson = await t.prisma.lesson.findFirstOrThrow({
+      where: { subunit: { unit: { courseId: BigInt(courseId) } }, visibility: 'READY' },
+      select: { id: true, title: true },
+    });
+    await t.prisma.lesson.update({
+      where: { id: lesson.id },
+      data: { title: `${lesson.title} ප්‍රක්ෂේපක` },
+    });
+    // The trigger marked the course stale; the scheduled rebuild picks it up.
+    const stale = await t.prisma.course.findUniqueOrThrow({
+      where: { id: BigInt(courseId) },
+      select: { searchStaleAt: true },
+    });
+    expect(stale.searchStaleAt).not.toBeNull();
+    await t.app.get(CourseSearchIndexService).rebuildStale();
+    expect(await search('prakshepaka')).toEqual([courseId]);
+    expect(await search('ප්‍රක්ෂේපක')).toEqual([courseId]);
   });
 });

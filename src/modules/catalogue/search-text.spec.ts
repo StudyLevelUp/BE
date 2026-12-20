@@ -44,9 +44,11 @@ describe('isLatinWord', () => {
 });
 
 describe('buildSearchText', () => {
-  it('holds the text and its loose Latin sound', () => {
-    const text = buildSearchText(['භෞතික විද්‍යාව', null, 'Physics', ' ']);
-    expect(text).toContain('භෞතික විද්යාව | physics');
-    expect(text).toContain(looseSpelling('bhauthika'));
+  it('gives the normalised text and its loose Latin sound', () => {
+    const { text, sound } = buildSearchText(['භෞතික විද්‍යාව', null, 'Physics', ' ']);
+    expect(text).toBe('භෞතික විද්යාව | physics');
+    expect(sound).toContain(looseSpelling('bhauthika'));
+    expect(sound).toContain(looseSpelling('physics'));
+    expect(sound).not.toContain('භ');
   });
 });

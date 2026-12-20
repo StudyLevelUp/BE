@@ -96,15 +96,16 @@ export function isLatinWord(word: string): boolean {
 }
 
 /**
- * The stored search text of a course from its parts (title, descriptions,
- * subject names, tutor, outline titles): the normalised text, then its loose
- * Latin spelling.
+ * A course's searchable text (normalised parts joined with " | ") and its
+ * loose Latin sound (romanised, then loosened) for Singlish and misspellings.
  */
-export function buildSearchText(parts: (string | null | undefined)[]): string {
+export function buildSearchText(parts: (string | null | undefined)[]): {
+  text: string;
+  sound: string;
+} {
   const text = parts
     .filter((part): part is string => typeof part === 'string' && part.trim() !== '')
     .map((part) => normalizeSearchText(part).replace(/\s+/g, ' ').trim())
     .join(' | ');
-  const sound = looseSpelling(romanizeSinhala(text));
-  return `${text} || ${sound}`;
+  return { text, sound: looseSpelling(romanizeSinhala(text)) };
 }
