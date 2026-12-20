@@ -28,6 +28,18 @@ import { MediaUrlService } from '../media/media-url.service';
 import { PlaybackService, playableVideoSelect } from '../media/playback/playback.service';
 import { escapeLikePattern } from '../subjects/subjects.service';
 import { SINHALA_JOINERS, searchWords } from './catalogue-search';
+import { isLatinWord, looseSpelling } from './search-text';
+
+/** Shortest word, and shortest loose spelling, compared by sound (shorter ones match too much). */
+const MIN_SOUND_WORD = 4;
+/** Shortest word compared by similarity (shorter ones are close to too many words). */
+const MIN_FUZZY_WORD = 6;
+/**
+ * pg_trgm word_similarity a close match needs (0..1). Measured on the pilot
+ * courses: real misspellings score 0.57 and up, unrelated words up to 0.47.
+ */
+const FUZZY_LATIN_THRESHOLD = 0.55;
+const FUZZY_SINHALA_THRESHOLD = 0.6;
 import {
   syllabusSubunitLabelSelect,
   syllabusUnitLabel,
@@ -547,10 +559,40 @@ export class CatalogueService {
                OR ss.title_en ILIKE ${pattern})
       )
     )`;
-    const anyAlternative = Prisma.join(
-      alternatives.map((word) => matches(`%${escapeLikePattern(word)}%`)),
-      ' OR ',
-    );
+    const exact = alternatives.map((word) => matches(`%${escapeLikePattern(word)}%`));
+    const anyAlternative = Prisma.join([...exact, ...this.fuzzyConditions(alternatives)], ' OR ');
     return Prisma.sql`(${anyAlternative})`;
+  }
+
+  /**
+   * Close matches against `courses.search_text` (CourseSearchIndexService):
+   * Singlish spellings ("bauthika" for භෞතික) through the loose Latin sound,
+   * and small spelling mistakes ("phisics") through trigram similarity.
+   * Only for words of letters long enough to compare safely.
+   */
+  private fuzzyConditions(alternatives: string[]): Prisma.Sql[] {
+    const conditions: Prisma.Sql[] = [];
+    alternatives.forEach((word, index) => {
+      const latin = isLatinWord(word);
+      const sound = latin ? looseSpelling(word) : '';
+      if (word.length >= MIN_SOUND_WORD && sound.length >= MIN_SOUND_WORD) {
+        // The whole word, by sound ("bauthika" finds "bhauthika", not a word that only starts like it).
+        conditions.push(Prisma.sql`c.search_text ~ ${`\\m${sound}\\M`}`);
+      }
+      // Spelling mistakes: only for what the student typed (not the names a
+      // short word stands for), and only for words long enough to compare.
+      if (index > 0 || word.length < MIN_FUZZY_WORD) return;
+      if (latin) {
+        conditions.push(
+          Prisma.sql`word_similarity(${sound}, c.search_text) >= ${FUZZY_LATIN_THRESHOLD}`,
+          Prisma.sql`word_similarity(${word}, c.search_text) >= ${FUZZY_LATIN_THRESHOLD}`,
+        );
+      } else if (/^[\p{L}\p{M}]+$/u.test(word)) {
+        conditions.push(
+          Prisma.sql`word_similarity(${word}, c.search_text) >= ${FUZZY_SINHALA_THRESHOLD}`,
+        );
+      }
+    });
+    return conditions;
   }
 }

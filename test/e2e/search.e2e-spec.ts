@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bodyOf } from './support/http';
 import { Scenario } from './support/scenario';
+import { CourseSearchIndexService } from '../../src/modules/catalogue/course-search-index.service';
 import { createTestApp, type TestApp } from './support/test-app';
 
 interface CoursePage {
@@ -27,6 +28,8 @@ describe('Course search', () => {
     // Title: "ගතිකය E2E <unique>" (Physics, 2027; lesson "බලය සහ ත්වරණය").
     const res = await s.http.get(`/public/courses/${courseId}`).expect(200);
     tag = bodyOf<{ title: string }>(res).title.split(' ').at(-1) ?? '';
+    // The fuzzy and Singlish text is rebuilt every few minutes; do it now.
+    await t.app.get(CourseSearchIndexService).rebuild([BigInt(courseId)]);
   });
 
   afterAll(async () => {
@@ -48,6 +51,11 @@ describe('Course search', () => {
     ['Sinhala and English words from different places', 'Physics ත්වරණය'],
     ['a lesson word and the exam year', 'ත්වරණය 2027'],
     ['words that say nothing about the course', 'A/L course physics'],
+    ['the subject in Singlish', 'bauthika'],
+    ['the subject in another Singlish spelling', 'bhowthika'],
+    ['a lesson word in Singlish', 'thwaranaya'],
+    ['the title in Singlish', 'gathikaya'],
+    ['a misspelt subject', 'phisics'],
   ])('finds the course by %s', async (_label, q) => {
     expect(await search(q)).toEqual([courseId]);
   });
@@ -56,6 +64,8 @@ describe('Course search', () => {
     ['another subject', 'chemistry'],
     ['a short name of another subject', 'maths'],
     ['another exam year', '2031'],
+    ['another subject in Singlish', 'rasayana'],
+    ['an unrelated word', 'zzzz'],
   ])('does not find it by %s', async (_label, q) => {
     expect(await search(q)).toEqual([]);
   });

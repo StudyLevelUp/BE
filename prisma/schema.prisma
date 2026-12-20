@@ -680,6 +680,8 @@ model Course {
   updatedAt              DateTime                 @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   /// Maintained by the courses_search_vector_trg trigger ([GAP] migration).
   searchVector           Unsupported("tsvector")? @map("search_vector")
+  /// Normalised text and its loose Latin sound, for fuzzy and Singlish search (CourseSearchIndexService).
+  searchText             String                   @default("") @map("search_text")
   requiresReview         Boolean                  @default(false) @map("requires_review") // [GAP] structural change after publish (T-PUB-05)
 
   tutor            TutorProfile            @relation(fields: [tutorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
@@ -703,6 +705,7 @@ model Course {
   @@index([subjectId, publishedAt(sort: Desc)], map: "courses_catalogue_idx")
   @@index([searchVector], type: Gin, map: "courses_search_idx")
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin, map: "courses_title_trgm_idx")
+  @@index([searchText(ops: raw("gin_trgm_ops"))], type: Gin, map: "courses_search_text_trgm_idx")
   @@map("courses")
 }
 

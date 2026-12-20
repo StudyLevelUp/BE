@@ -37,6 +37,18 @@ const STOP_WORDS = new Set([
   'මාධ්යය',
   'මාධ්ය',
   'සඳහා',
+  // How students name a tutor besides the name itself.
+  'sir',
+  'sar',
+  'teacher',
+  'miss',
+  'madam',
+  'mr',
+  'mrs',
+  'ms',
+  'සර්',
+  'ටීචර්',
+  'මිස්',
 ]);
 
 /** Short or everyday names of subjects, mapped to words their real names contain. */
