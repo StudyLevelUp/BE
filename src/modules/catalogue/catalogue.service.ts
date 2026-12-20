@@ -27,6 +27,7 @@ import { PlaybackDto } from '../media/dto/playback.dto';
 import { MediaUrlService } from '../media/media-url.service';
 import { PlaybackService, playableVideoSelect } from '../media/playback/playback.service';
 import { escapeLikePattern } from '../subjects/subjects.service';
+import { SINHALA_JOINERS, searchWords } from './catalogue-search';
 import {
   syllabusSubunitLabelSelect,
   syllabusUnitLabel,
@@ -493,16 +494,42 @@ export class CatalogueService {
   }
 
   /**
-   * Full-text match (`simple` config, no stemming: safe for Sinhala) or a
-   * substring match on the title, the tutor's name, unit/subunit/lesson
-   * titles and the syllabus topics they are tagged with (S-CAT-03).
+   * Every word of the search must be found somewhere in the course (S-CAT-03):
+   * title, descriptions, subject (Sinhala or English name), tutor, exam year,
+   * medium, or unit/subunit/lesson and syllabus titles. Words may come from
+   * different places, so "Physics යාන්ත්‍ර" or "mechanics 2027" find a course.
+   * Text is compared without the Sinhala joiners some keyboards add, and
+   * short subject names ("maths") match the full ones. The whole term may
+   * also match the full-text index (`simple` config: no stemming, Sinhala-safe).
    */
   private searchCondition(term: string): Prisma.Sql {
-    const pattern = `%${escapeLikePattern(term)}%`;
-    return Prisma.sql`(
-      c.search_vector @@ plainto_tsquery('simple', ${term})
-      OR c.title ILIKE ${pattern}
-      OR t.display_name ILIKE ${pattern}
+    const words = searchWords(term);
+    const fullText = Prisma.sql`c.search_vector @@ plainto_tsquery('simple', ${term})`;
+    if (words.length === 0) return fullText;
+    const everyWord = Prisma.join(
+      words.map((alternatives) => this.wordCondition(alternatives)),
+      ' AND ',
+    );
+    return Prisma.sql`(${fullText} OR (${everyWord}))`;
+  }
+
+  /** One search word (or any of its alternatives) found anywhere in the course. */
+  private wordCondition(alternatives: string[]): Prisma.Sql {
+    // Compared without joiners on both sides; ILIKE ignores case.
+    const plain = (column: Prisma.Sql) => Prisma.sql`translate(${column}, ${SINHALA_JOINERS}, '')`;
+    const matches = (pattern: string) => Prisma.sql`(
+      ${plain(Prisma.sql`c.title`)} ILIKE ${pattern}
+      OR ${plain(Prisma.sql`coalesce(c.short_description, '')`)} ILIKE ${pattern}
+      OR ${plain(Prisma.sql`coalesce(c.full_description, '')`)} ILIKE ${pattern}
+      OR ${plain(Prisma.sql`t.display_name`)} ILIKE ${pattern}
+      OR c.target_exam_year::text ILIKE ${pattern}
+      OR c.medium::text ILIKE ${pattern}
+      OR EXISTS (
+        SELECT 1 FROM subjects sj
+        WHERE sj.subject_id = c.subject_id
+          AND (sj.name_en ILIKE ${pattern} OR ${plain(Prisma.sql`sj.name_si`)} ILIKE ${pattern}
+               OR replace(sj.code, '_', ' ') ILIKE ${pattern})
+      )
       OR EXISTS (
         SELECT 1
         FROM course_units u
@@ -511,10 +538,19 @@ export class CatalogueService {
         LEFT JOIN syllabus_subunits ss ON ss.syllabus_subunit_id = s.syllabus_subunit_id
         LEFT JOIN lessons l ON l.subunit_id = s.subunit_id AND l.visibility = 'ready'
         WHERE u.course_id = c.course_id
-          AND (u.title ILIKE ${pattern} OR s.title ILIKE ${pattern} OR l.title ILIKE ${pattern}
-               OR su.title_si ILIKE ${pattern} OR su.title_en ILIKE ${pattern}
-               OR ss.title_si ILIKE ${pattern} OR ss.title_en ILIKE ${pattern})
+          AND (${plain(Prisma.sql`u.title`)} ILIKE ${pattern}
+               OR ${plain(Prisma.sql`s.title`)} ILIKE ${pattern}
+               OR ${plain(Prisma.sql`l.title`)} ILIKE ${pattern}
+               OR ${plain(Prisma.sql`su.title_si`)} ILIKE ${pattern}
+               OR su.title_en ILIKE ${pattern}
+               OR ${plain(Prisma.sql`ss.title_si`)} ILIKE ${pattern}
+               OR ss.title_en ILIKE ${pattern})
       )
     )`;
+    const anyAlternative = Prisma.join(
+      alternatives.map((word) => matches(`%${escapeLikePattern(word)}%`)),
+      ' OR ',
+    );
+    return Prisma.sql`(${anyAlternative})`;
   }
 }

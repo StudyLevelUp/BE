@@ -15,7 +15,8 @@ export enum CourseSort {
 /** `GET /public/courses` (S-CAT-01..04). */
 export class CatalogueQueryDto extends PageQueryDto {
   @ApiPropertyOptional({
-    description: 'Search course titles, tutor names and topics (Sinhala or English)',
+    description:
+      'Search in Sinhala, English or both: every word must be found in the course (title, descriptions, subject, tutor, exam year, medium or outline). Sinhala joiners and case are ignored; short subject names such as "maths" match.',
     example: 'චලිතය',
   })
   @IsOptional()
