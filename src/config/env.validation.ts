@@ -277,8 +277,8 @@ export class EnvironmentVariables {
   UPLOAD_ALLOWED_DOCUMENT_TYPES = 'application/pdf';
 
   // Video processing
-  @IsIn(['local', 'ffmpeg', 'webhook'])
-  VIDEO_PROCESSING_PROVIDER: 'local' | 'ffmpeg' | 'webhook' = 'local';
+  @IsIn(['local', 'ffmpeg', 'webhook', 'mux'])
+  VIDEO_PROCESSING_PROVIDER: 'local' | 'ffmpeg' | 'webhook' | 'mux' = 'local';
 
   /** ffmpeg and ffprobe executables (VIDEO_PROCESSING_PROVIDER=ffmpeg); default: on PATH. */
   @IsOptional()
@@ -292,6 +292,33 @@ export class EnvironmentVariables {
   @IsString()
   @MinLength(32)
   VIDEO_WEBHOOK_SECRET!: string;
+
+  /** Mux access token (VIDEO_PROCESSING_PROVIDER=mux): Settings → Access Tokens, Mux Video read + write. */
+  @IsOptional()
+  @IsString()
+  MUX_TOKEN_ID?: string;
+
+  @IsOptional()
+  @IsString()
+  MUX_TOKEN_SECRET?: string;
+
+  /**
+   * Mux signing key (Settings → Signing Keys): with both set, videos are
+   * created with a signed playback policy and every link expires. Without
+   * them, playback links are public (testing only).
+   */
+  @IsOptional()
+  @IsString()
+  MUX_SIGNING_KEY_ID?: string;
+
+  /** The signing key's private key as Mux shows it (base64 of the PEM). */
+  @IsOptional()
+  @IsString()
+  MUX_SIGNING_KEY_PRIVATE?: string;
+
+  /** Mux encoding tier: basic (cheapest, on the free plan) or plus. */
+  @IsIn(['basic', 'plus'])
+  MUX_VIDEO_QUALITY: 'basic' | 'plus' = 'basic';
 
   // SMS
   @IsIn(['console'])
@@ -345,6 +372,16 @@ export function validateEnv(raw: Record<string, unknown>): AppConfig {
   if (env.COOKIE_SAMESITE === 'none' && !env.COOKIE_SECURE) {
     throw new Error(
       'Invalid environment configuration:\n  - COOKIE_SAMESITE=none requires COOKIE_SECURE=true',
+    );
+  }
+  if (env.VIDEO_PROCESSING_PROVIDER === 'mux' && (!env.MUX_TOKEN_ID || !env.MUX_TOKEN_SECRET)) {
+    throw new Error(
+      'Invalid environment configuration:\n  - VIDEO_PROCESSING_PROVIDER=mux requires MUX_TOKEN_ID and MUX_TOKEN_SECRET',
+    );
+  }
+  if (!env.MUX_SIGNING_KEY_ID !== !env.MUX_SIGNING_KEY_PRIVATE) {
+    throw new Error(
+      'Invalid environment configuration:\n  - set both MUX_SIGNING_KEY_ID and MUX_SIGNING_KEY_PRIVATE, or neither',
     );
   }
   if (env.NODE_ENV === NodeEnv.Production && env.VIDEO_PROCESSING_PROVIDER === 'local') {

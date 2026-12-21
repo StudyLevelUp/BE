@@ -11,6 +11,9 @@ import { PlaybackService } from './playback/playback.service';
 import { StorageService } from './storage/storage.service';
 import { FfmpegVideoProcessingProvider } from './video/ffmpeg-video-processing.provider';
 import { LocalVideoProcessingProvider } from './video/local-video-processing.provider';
+import { MuxClient } from './video/mux/mux.client';
+import { MuxStatusPoller } from './video/mux/mux-status.poller';
+import { MuxVideoProcessingProvider } from './video/mux/mux-video-processing.provider';
 import { TutorVideosController } from './video/tutor-videos.controller';
 import { VideoLibraryService } from './video/video-library.service';
 import { VideoProcessingProvider } from './video/video-processing.provider';
@@ -39,13 +42,16 @@ import { WebhookVideoProcessingProvider } from './video/webhook-video-processing
     VideoStatusService,
     VideoLibraryService,
     VideoUploadsService,
+    MuxClient,
+    MuxStatusPoller,
     {
       provide: VideoProcessingProvider,
-      inject: [ConfigService, StorageService, VideoStatusService],
+      inject: [ConfigService, StorageService, VideoStatusService, MuxClient],
       useFactory: (
         config: AppConfigService,
         storage: StorageService,
         status: VideoStatusService,
+        mux: MuxClient,
       ) => {
         const video = config.get('video', { infer: true });
         const { isProduction } = config.get('app', { infer: true });
@@ -60,6 +66,8 @@ import { WebhookVideoProcessingProvider } from './video/webhook-video-processing
             });
           case 'webhook':
             return new WebhookVideoProcessingProvider();
+          case 'mux':
+            return new MuxVideoProcessingProvider(mux, storage);
         }
       },
     },

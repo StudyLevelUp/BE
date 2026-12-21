@@ -4,6 +4,8 @@ import { Prisma } from '../../generated/prisma/client';
 import { UploadStatus } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from './storage/storage.service';
+import { MuxClient } from './video/mux/mux.client';
+import { muxPlaybackId } from './video/mux/mux-video-processing.provider';
 
 /** Folder that holds everything stored for one video (source, HLS output, thumbnail). */
 export function videoStoragePrefix(videoId: bigint): string {
@@ -25,7 +27,15 @@ export class MediaFilesService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: StorageService,
+    private readonly mux: MuxClient,
   ) {}
+
+  /** Streamed by Mux, or still with Mux (no output yet) while Mux is the provider. */
+  private isMuxVideo(video: { hlsManifestKey: string | null }): boolean {
+    return video.hlsManifestKey === null
+      ? this.mux.isProvider
+      : muxPlaybackId(video.hlsManifestKey) !== null;
+  }
 
   async removeUnreferenced(fileIds: readonly bigint[]): Promise<void> {
     const ids = [...new Set(fileIds)];
@@ -64,6 +74,7 @@ export class MediaFilesService {
         select: {
           id: true,
           hlsManifestKey: true,
+          providerJobId: true,
           sourceFileId: true,
           thumbnailFileId: true,
           uploadSessions: {
@@ -90,6 +101,15 @@ export class MediaFilesService {
         const outputDir = video.hlsManifestKey ? `${posix.dirname(video.hlsManifestKey)}/` : null;
         if (outputDir && !outputDir.startsWith(prefix) && outputDir.split('/').length > 3) {
           await this.storage.deletePrefix(outputDir);
+        }
+        // A video Mux processed (or is processing) also has an asset there.
+        if (video.providerJobId && this.mux.enabled && this.isMuxVideo(video)) {
+          await this.mux.deleteAsset(video.providerJobId).catch((error: unknown) => {
+            this.logger.warn(
+              { err: error, videoId: video.id.toString() },
+              'Could not delete a Mux asset',
+            );
+          });
         }
       }
       await this.removeUnreferenced(
