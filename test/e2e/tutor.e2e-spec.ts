@@ -98,4 +98,21 @@ describe('Tutor flows', () => {
     const res = await s.http.get(`/tutor/courses/${courseId}`, { token: owner.token }).expect(200);
     expect(bodyOf<{ title: string }>(res).title).not.toBe('Taken over');
   });
+
+  it('uploads to our storage while direct upload to Mux is switched off', async () => {
+    const tutor = await s.approvedTutor(admin);
+    let res = await s.http.get('/tutor/video-uploads/options', { token: tutor.token }).expect(200);
+    const options = bodyOf<{ method: string; maxSizeBytes: number; allowedTypes: string[] }>(res);
+    expect(options.method).toBe('storage');
+    expect(options.maxSizeBytes).toBeGreaterThan(0);
+    expect(options.allowedTypes).toContain('video/mp4');
+
+    res = await s.http
+      .post('/tutor/video-uploads/direct', {
+        token: tutor.token,
+        body: { fileName: 'lesson.mp4', mimeType: 'video/mp4', sizeBytes: 4096 },
+      })
+      .expect(409);
+    expect(bodyOf<{ code: string }>(res).code).toBe(ErrorCode.DIRECT_UPLOAD_DISABLED);
+  });
 });

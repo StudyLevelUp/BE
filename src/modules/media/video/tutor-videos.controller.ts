@@ -25,11 +25,13 @@ import { ParseBigIntIdPipe } from '../../../common/pipes/parse-bigint-id.pipe';
 import { PlaybackDto } from '../dto/playback.dto';
 import {
   CompleteVideoUploadDto,
+  DirectVideoUploadDto,
   InitiateVideoUploadDto,
   PartUrlsDto,
   PartUrlsRequestDto,
   UploadSessionDto,
   VideoStatusDto,
+  VideoUploadOptionsDto,
 } from '../dto/video.dto';
 import { VideoLibraryService } from './video-library.service';
 import { VideoUploadsService } from './video-uploads.service';
@@ -45,6 +47,35 @@ export class TutorVideosController {
     private readonly uploads: VideoUploadsService,
     private readonly library: VideoLibraryService,
   ) {}
+
+  @Get('video-uploads/options')
+  @TutorRoute(...media)
+  @ApiOperation({
+    summary: 'How to upload a video: to our storage or straight to Mux',
+    description:
+      'Ask before each upload. `storage`: POST /tutor/video-uploads (resumable parts). `mux`: POST /tutor/video-uploads/direct.',
+  })
+  @ApiOkResponse({ type: VideoUploadOptionsDto })
+  options(): VideoUploadOptionsDto {
+    return this.uploads.options();
+  }
+
+  @Post('video-uploads/direct')
+  @TutorRoute(...media)
+  @ApiOperation({
+    summary: 'Start a direct upload to Mux (MUX_DIRECT_UPLOAD)',
+    description:
+      'Creates the video (UPLOADING) and a one-time Mux upload link. PUT the file to `uploadUrl`, then poll GET /tutor/videos/{videoId}: PROCESSING once Mux has the file, then READY. Attach it to a lesson once it is PROCESSING or READY.',
+  })
+  @ApiCreatedResponse({ type: DirectVideoUploadDto })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'DIRECT_UPLOAD_DISABLED' })
+  @ApiUnsupportedMediaTypeResponse({ type: ErrorResponseDto })
+  initiateDirect(
+    @CurrentUser('id') tutorId: bigint,
+    @Body() dto: InitiateVideoUploadDto,
+  ): Promise<DirectVideoUploadDto> {
+    return this.uploads.initiateDirect(tutorId, dto);
+  }
 
   @Post('video-uploads')
   @TutorRoute(...media)

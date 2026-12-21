@@ -316,6 +316,14 @@ export class EnvironmentVariables {
   @IsString()
   MUX_SIGNING_KEY_PRIVATE?: string;
 
+  /**
+   * Let the tutor app upload straight to Mux (GET /tutor/video-uploads/options
+   * tells it). Off: tutors upload to our storage as before. Needs MUX_TOKEN_*.
+   */
+  @Transform(toBoolean)
+  @IsBoolean()
+  MUX_DIRECT_UPLOAD = false;
+
   /** Mux encoding tier: basic (cheapest, on the free plan) or plus. */
   @IsIn(['basic', 'plus'])
   MUX_VIDEO_QUALITY: 'basic' | 'plus' = 'basic';
@@ -374,9 +382,12 @@ export function validateEnv(raw: Record<string, unknown>): AppConfig {
       'Invalid environment configuration:\n  - COOKIE_SAMESITE=none requires COOKIE_SECURE=true',
     );
   }
-  if (env.VIDEO_PROCESSING_PROVIDER === 'mux' && (!env.MUX_TOKEN_ID || !env.MUX_TOKEN_SECRET)) {
+  if (
+    (env.VIDEO_PROCESSING_PROVIDER === 'mux' || env.MUX_DIRECT_UPLOAD) &&
+    (!env.MUX_TOKEN_ID || !env.MUX_TOKEN_SECRET)
+  ) {
     throw new Error(
-      'Invalid environment configuration:\n  - VIDEO_PROCESSING_PROVIDER=mux requires MUX_TOKEN_ID and MUX_TOKEN_SECRET',
+      'Invalid environment configuration:\n  - VIDEO_PROCESSING_PROVIDER=mux and MUX_DIRECT_UPLOAD=true require MUX_TOKEN_ID and MUX_TOKEN_SECRET',
     );
   }
   if (!env.MUX_SIGNING_KEY_ID !== !env.MUX_SIGNING_KEY_PRIVATE) {

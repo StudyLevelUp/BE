@@ -16,6 +16,12 @@ Object.assign(process.env, {
   SWAGGER_ENABLED: 'false',
   CORS_ORIGINS: 'http://localhost:5173,http://localhost:5174',
   VIDEO_PROCESSING_PROVIDER: 'local',
+  // Never reach a real Mux account from the tests, whatever .env holds.
+  MUX_TOKEN_ID: '',
+  MUX_TOKEN_SECRET: '',
+  MUX_SIGNING_KEY_ID: '',
+  MUX_SIGNING_KEY_PRIVATE: '',
+  MUX_DIRECT_UPLOAD: 'false',
   SMS_PROVIDER: 'console',
   // Reuse of a rotated refresh token is detected at once, without waiting.
   REFRESH_REUSE_GRACE_SECONDS: '0',
