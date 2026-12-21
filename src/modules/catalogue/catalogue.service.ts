@@ -27,7 +27,18 @@ import { PlaybackDto } from '../media/dto/playback.dto';
 import { MediaUrlService } from '../media/media-url.service';
 import { PlaybackService, playableVideoSelect } from '../media/playback/playback.service';
 import { escapeLikePattern } from '../subjects/subjects.service';
-import { SINHALA_JOINERS, searchWords } from './catalogue-search';
+import { searchWords } from './catalogue-search';
+import { isLatinWord, looseSpelling } from './search-text';
+
+/** Shortest word, and shortest loose spelling, compared by sound (shorter ones match too much). */
+const MIN_SOUND_WORD = 4;
+/** Shortest word compared by similarity (shorter ones are close to too many words). */
+const MIN_FUZZY_WORD = 6;
+/**
+ * Sinhala close matches need more similarity than Latin ones. Latin words use
+ * the `<%` threshold (0.55) the migration sets as the database default.
+ */
+const FUZZY_SINHALA_THRESHOLD = 0.6;
 import {
   syllabusSubunitLabelSelect,
   syllabusUnitLabel,
@@ -496,11 +507,15 @@ export class CatalogueService {
   /**
    * Every word of the search must be found somewhere in the course (S-CAT-03):
    * title, descriptions, subject (Sinhala or English name), tutor, exam year,
-   * medium, or unit/subunit/lesson and syllabus titles. Words may come from
-   * different places, so "Physics යාන්ත්‍ර" or "mechanics 2027" find a course.
-   * Text is compared without the Sinhala joiners some keyboards add, and
-   * short subject names ("maths") match the full ones. The whole term may
+   * medium, outcomes, or unit/subunit/lesson and syllabus titles. Words may
+   * come from different places, so "Physics යාන්ත්‍ර" or "mechanics 2027" find a
+   * course. Text is compared without the Sinhala joiners some keyboards add,
+   * and short subject names ("maths") match the full ones. The whole term may
    * also match the full-text index (`simple` config: no stemming, Sinhala-safe).
+   *
+   * Words are looked up only in `search_text` and `search_sound`
+   * (CourseSearchIndexService), both trigram-indexed, so a search stays an
+   * index lookup however many courses there are.
    */
   private searchCondition(term: string): Prisma.Sql {
     const words = searchWords(term);
@@ -515,42 +530,44 @@ export class CatalogueService {
 
   /** One search word (or any of its alternatives) found anywhere in the course. */
   private wordCondition(alternatives: string[]): Prisma.Sql {
-    // Compared without joiners on both sides; ILIKE ignores case.
-    const plain = (column: Prisma.Sql) => Prisma.sql`translate(${column}, ${SINHALA_JOINERS}, '')`;
-    const matches = (pattern: string) => Prisma.sql`(
-      ${plain(Prisma.sql`c.title`)} ILIKE ${pattern}
-      OR ${plain(Prisma.sql`coalesce(c.short_description, '')`)} ILIKE ${pattern}
-      OR ${plain(Prisma.sql`coalesce(c.full_description, '')`)} ILIKE ${pattern}
-      OR ${plain(Prisma.sql`t.display_name`)} ILIKE ${pattern}
-      OR c.target_exam_year::text ILIKE ${pattern}
-      OR c.medium::text ILIKE ${pattern}
-      OR EXISTS (
-        SELECT 1 FROM subjects sj
-        WHERE sj.subject_id = c.subject_id
-          AND (sj.name_en ILIKE ${pattern} OR ${plain(Prisma.sql`sj.name_si`)} ILIKE ${pattern}
-               OR replace(sj.code, '_', ' ') ILIKE ${pattern})
-      )
-      OR EXISTS (
-        SELECT 1
-        FROM course_units u
-        LEFT JOIN syllabus_units su ON su.syllabus_unit_id = u.syllabus_unit_id
-        LEFT JOIN course_subunits s ON s.unit_id = u.unit_id
-        LEFT JOIN syllabus_subunits ss ON ss.syllabus_subunit_id = s.syllabus_subunit_id
-        LEFT JOIN lessons l ON l.subunit_id = s.subunit_id AND l.visibility = 'ready'
-        WHERE u.course_id = c.course_id
-          AND (${plain(Prisma.sql`u.title`)} ILIKE ${pattern}
-               OR ${plain(Prisma.sql`s.title`)} ILIKE ${pattern}
-               OR ${plain(Prisma.sql`l.title`)} ILIKE ${pattern}
-               OR ${plain(Prisma.sql`su.title_si`)} ILIKE ${pattern}
-               OR su.title_en ILIKE ${pattern}
-               OR ${plain(Prisma.sql`ss.title_si`)} ILIKE ${pattern}
-               OR ss.title_en ILIKE ${pattern})
-      )
-    )`;
-    const anyAlternative = Prisma.join(
-      alternatives.map((word) => matches(`%${escapeLikePattern(word)}%`)),
-      ' OR ',
+    // search_text is normalised like the words (no joiners, lower case).
+    const exact = alternatives.map(
+      (word) => Prisma.sql`c.search_text LIKE ${`%${escapeLikePattern(word)}%`}`,
     );
+    const anyAlternative = Prisma.join([...exact, ...this.fuzzyConditions(alternatives)], ' OR ');
     return Prisma.sql`(${anyAlternative})`;
+  }
+
+  /**
+   * Close matches: Singlish spellings ("bauthika" for භෞතික) through the loose
+   * Latin sound, and small spelling mistakes ("phisics") through trigram word
+   * similarity (`<%`, which the trigram indexes serve). Only for words of
+   * letters long enough to compare safely.
+   */
+  private fuzzyConditions(alternatives: string[]): Prisma.Sql[] {
+    const conditions: Prisma.Sql[] = [];
+    alternatives.forEach((word, index) => {
+      const latin = isLatinWord(word);
+      const sound = latin ? looseSpelling(word) : '';
+      if (word.length >= MIN_SOUND_WORD && sound.length >= MIN_SOUND_WORD) {
+        // The whole word, by sound ("bauthika" finds "bhauthika", not a word that only starts like it).
+        conditions.push(Prisma.sql`c.search_sound ~ ${`\\m${sound}\\M`}`);
+      }
+      // Spelling mistakes: only for what the student typed (not the names a
+      // short word stands for), and only for words long enough to compare.
+      if (index > 0 || word.length < MIN_FUZZY_WORD) return;
+      if (latin) {
+        conditions.push(
+          Prisma.sql`${sound} <% c.search_sound`,
+          Prisma.sql`${word} <% c.search_text`,
+        );
+      } else if (/^[\p{L}\p{M}]+$/u.test(word)) {
+        conditions.push(
+          Prisma.sql`(${word} <% c.search_text
+            AND word_similarity(${word}, c.search_text) >= ${FUZZY_SINHALA_THRESHOLD})`,
+        );
+      }
+    });
+    return conditions;
   }
 }

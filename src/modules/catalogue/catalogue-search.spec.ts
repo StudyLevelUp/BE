@@ -27,6 +27,11 @@ describe('searchWords', () => {
     expect(searchWords('A/L')).toEqual([['a/l']]);
   });
 
+  it('drops how students address a tutor', () => {
+    expect(searchWords('Saman sir')).toEqual([['saman']]);
+    expect(searchWords('dilini teacher')).toEqual([['dilini']]);
+  });
+
   it('ignores punctuation around words and repeated words', () => {
     expect(searchWords('"physics", physics!')).toEqual([['physics']]);
   });
