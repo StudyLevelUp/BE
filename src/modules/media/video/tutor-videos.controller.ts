@@ -77,6 +77,32 @@ export class TutorVideosController {
     return this.uploads.initiateDirect(tutorId, dto);
   }
 
+  @Post('video-uploads/direct/:videoId/complete')
+  @TutorCourseRoute({ resource: 'video', param: 'videoId', permissions: media })
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Tell the API a direct upload to Mux has finished',
+    description:
+      'Call after the browser has sent the whole file. Safe to retry. Returns the video status: UPLOADING while Mux is still receiving the file (call again in a few seconds), then PROCESSING or READY.',
+  })
+  @ApiOkResponse({ type: VideoStatusDto })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'UPLOAD_INVALID' })
+  completeDirect(@Param('videoId', ParseBigIntIdPipe) videoId: bigint): Promise<VideoStatusDto> {
+    return this.uploads.completeDirect(videoId);
+  }
+
+  @Post('video-uploads/direct/:videoId/abort')
+  @TutorCourseRoute({ resource: 'video', param: 'videoId', permissions: media })
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    summary: 'Cancel a direct upload Mux has not received yet; the video is deleted',
+  })
+  @ApiNoContentResponse()
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'UPLOAD_SESSION_CLOSED' })
+  abortDirect(@Param('videoId', ParseBigIntIdPipe) videoId: bigint): Promise<void> {
+    return this.uploads.abortDirect(videoId);
+  }
+
   @Post('video-uploads')
   @TutorRoute(...media)
   @ApiOperation({

@@ -115,4 +115,36 @@ describe('Tutor flows', () => {
       .expect(409);
     expect(bodyOf<{ code: string }>(res).code).toBe(ErrorCode.DIRECT_UPLOAD_DISABLED);
   });
+
+  it('completes and cancels only direct uploads, only for their owner', async () => {
+    const tutor = await s.approvedTutor(admin);
+    const other = await s.approvedTutor(admin);
+    let res = await s.http
+      .post('/tutor/video-uploads', {
+        token: tutor.token,
+        body: { fileName: 'lesson.mp4', mimeType: 'video/mp4', sizeBytes: 4096 },
+      })
+      .expect(201);
+    const { videoId } = bodyOf<{ videoId: string }>(res);
+    const complete = `/tutor/video-uploads/direct/${videoId}/complete`;
+    const abort = `/tutor/video-uploads/direct/${videoId}/abort`;
+
+    // An upload to our storage is not a direct upload.
+    res = await s.http.post(complete, { token: tutor.token }).expect(409);
+    expect(bodyOf<{ code: string }>(res).code).toBe(ErrorCode.UPLOAD_INVALID);
+    res = await s.http.post(abort, { token: tutor.token }).expect(409);
+    expect(bodyOf<{ code: string }>(res).code).toBe(ErrorCode.UPLOAD_SESSION_CLOSED);
+
+    // As a direct upload Mux has not received yet: another tutor cannot touch it,
+    // the owner can cancel it and the video is gone.
+    await t.prisma.video.update({
+      where: { id: BigInt(videoId) },
+      data: { providerJobId: 'mux-upload:e2e-upload' },
+    });
+    await s.http.post(complete, { token: other.token }).expect(404);
+    await s.http.post(abort, { token: other.token }).expect(404);
+    await s.http.post(abort, { token: tutor.token }).expect(204);
+    expect(await t.prisma.video.findUnique({ where: { id: BigInt(videoId) } })).toBeNull();
+    await s.http.get(`/tutor/videos/${videoId}`, { token: tutor.token }).expect(404);
+  });
 });

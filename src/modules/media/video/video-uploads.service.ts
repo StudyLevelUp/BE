@@ -24,6 +24,7 @@ import { safeOriginalFilename } from '../images/image-upload.service';
 import { MediaFilesService, videoStoragePrefix } from '../media-files.service';
 import { StorageService, type UploadedPart } from '../storage/storage.service';
 import { MuxClient, muxJobId } from './mux/mux.client';
+import { MuxStatusPoller } from './mux/mux-status.poller';
 import { VideoLibraryService } from './video-library.service';
 import { VideoProcessingProvider } from './video-processing.provider';
 import { VideoStatusService } from './video-status.service';
@@ -73,6 +74,7 @@ export class VideoUploadsService {
     private readonly status: VideoStatusService,
     private readonly library: VideoLibraryService,
     private readonly mux: MuxClient,
+    private readonly muxStatus: MuxStatusPoller,
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.uploads = config.get('uploads', { infer: true });
@@ -149,6 +151,57 @@ export class VideoUploadsService {
         'The video service is not available right now. Please try again in a few minutes.',
       );
     }
+  }
+
+  /**
+   * Called by the tutor app once the browser has sent the whole file to Mux:
+   * asks Mux at once instead of waiting for the next status check. Safe to
+   * repeat. The answer is the video status: UPLOADING while Mux is still
+   * receiving the file (call again shortly), then PROCESSING or READY.
+   */
+  async completeDirect(videoId: bigint): Promise<VideoStatusDto> {
+    const video = await this.prisma.video.findUnique({
+      where: { id: videoId },
+      select: { status: true, providerJobId: true },
+    });
+    if (video?.status === VideoStatus.UPLOADING) {
+      if (muxJobId.parse(video.providerJobId)?.kind !== 'upload') {
+        throw AppException.conflict(
+          ErrorCode.UPLOAD_INVALID,
+          'This video is not a direct upload. Use the standard upload.',
+        );
+      }
+      const state = await this.muxStatus.syncUpload(videoId, video.providerJobId);
+      if (state === 'dropped') {
+        throw AppException.conflict(
+          ErrorCode.UPLOAD_INVALID,
+          'The upload did not arrive. Upload the video again.',
+        );
+      }
+    }
+    return this.library.status(videoId);
+  }
+
+  /**
+   * Cancels a direct upload that Mux has not received yet: the Mux upload is
+   * cancelled and the video deleted. Once Mux has the file it is a normal
+   * video; delete it from the video library instead.
+   */
+  async abortDirect(videoId: bigint): Promise<void> {
+    const video = await this.prisma.video.findUnique({
+      where: { id: videoId },
+      select: { status: true, providerJobId: true },
+    });
+    if (
+      video?.status !== VideoStatus.UPLOADING ||
+      muxJobId.parse(video.providerJobId)?.kind !== 'upload'
+    ) {
+      throw AppException.conflict(
+        ErrorCode.UPLOAD_SESSION_CLOSED,
+        'This upload has already finished or been cancelled.',
+      );
+    }
+    await this.files.removeVideos([videoId]);
   }
 
   /** Checks type and size against the upload limits; returns the normalised MIME type. */

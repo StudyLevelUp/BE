@@ -66,6 +66,24 @@ describe('MuxStatusPoller', () => {
     expect(files.removeVideos).toHaveBeenCalledWith([1n]);
   });
 
+  it('tells the caller what became of a direct upload', async () => {
+    let { poller } = setup({
+      upload: { id: 'U1', status: 'asset_created', asset_id: 'A7' },
+    });
+    await expect(poller.syncUpload(1n, muxJobId.upload('U1'))).resolves.toBe('received');
+    ({ poller } = setup({ upload: { id: 'U1', status: 'waiting' } }));
+    await expect(poller.syncUpload(1n, muxJobId.upload('U1'))).resolves.toBe('waiting');
+    const gone = setup({ upload: new MuxApiError(404, 'not found') });
+    await expect(gone.poller.syncUpload(1n, muxJobId.upload('U1'))).resolves.toBe('dropped');
+    expect(gone.files.removeVideos).toHaveBeenCalledWith([1n]);
+    // Mux unreachable: try again later, keep the video.
+    const down = setup({ upload: new MuxApiError(0, 'unreachable') });
+    await expect(down.poller.syncUpload(1n, muxJobId.upload('U1'))).resolves.toBe('waiting');
+    expect(down.files.removeVideos).not.toHaveBeenCalled();
+    // Not a direct upload: nothing to ask Mux.
+    await expect(down.poller.syncUpload(1n, muxJobId.asset('A1'))).resolves.toBe('waiting');
+  });
+
   it('marks a finished asset ready', async () => {
     const { poller, status } = setup({
       asset: { id: 'A2', status: 'ready', duration: 61, playback_ids: [{ id: 'P2' }] },

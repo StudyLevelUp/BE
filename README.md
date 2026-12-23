@@ -847,8 +847,11 @@ No beta, RC or `next`-tagged versions are used.
   3. `PUT` the file to `uploadUrl` (no auth header; only the
      `TUTOR_APP_URL` origin is allowed). For large files send it in chunks
      with `@mux/upchunk`, which shows progress and resumes.
-  4. Poll `GET /tutor/videos/{videoId}`: `UPLOADING` until Mux has the file,
-     then `PROCESSING`, then `READY`. Attach it once it is `PROCESSING`.
+  4. `POST /tutor/video-uploads/direct/{videoId}/complete` (repeat every
+     few seconds while it answers `UPLOADING`): the API asks Mux at once and
+     the video becomes `PROCESSING`. Attach it then; poll
+     `GET /tutor/videos/{videoId}` until `READY`. To cancel before Mux has
+     the file: `POST /tutor/video-uploads/direct/{videoId}/abort`.
   An upload that never arrives is dropped when its link expires
   (`UPLOAD_SESSION_TTL_HOURS`, at most 7 days). Mux keys keep the 20-second
   check running even with both switches off, so videos already with Mux

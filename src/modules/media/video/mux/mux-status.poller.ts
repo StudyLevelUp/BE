@@ -47,7 +47,7 @@ export class MuxStatusPoller {
         orderBy: { updatedAt: 'asc' },
         take: BATCH,
       });
-      for (const video of uploads) await this.checkUpload(video.id, video.providerJobId);
+      for (const video of uploads) await this.syncUpload(video.id, video.providerJobId);
 
       const assets = await this.prisma.video.findMany({
         where: { status: VideoStatus.PROCESSING, providerJobId: { startsWith: 'mux:' } },
@@ -63,33 +63,42 @@ export class MuxStatusPoller {
     }
   }
 
-  private async checkUpload(videoId: bigint, jobId: string | null): Promise<void> {
+  /**
+   * Brings a direct upload up to date with Mux: `received` once Mux has the
+   * file (the video is then PROCESSING with its asset), `dropped` when the
+   * upload failed, was cancelled or timed out (the video is deleted),
+   * `waiting` while the file is still coming. Also called by the tutor app's
+   * "complete" request, so it need not wait for the next check.
+   */
+  async syncUpload(
+    videoId: bigint,
+    jobId: string | null,
+  ): Promise<'waiting' | 'received' | 'dropped'> {
     const job = muxJobId.parse(jobId);
-    if (job?.kind !== 'upload') return;
+    if (job?.kind !== 'upload') return 'waiting';
     let upload: MuxUpload;
     try {
       upload = await this.mux.getUpload(job.id);
     } catch (error: unknown) {
       if (error instanceof MuxApiError && error.status === 404) {
         await this.dropUpload(videoId, 'gone');
-      } else {
-        this.logger.warn(
-          { err: error, videoId: videoId.toString() },
-          'Could not check a Mux upload',
-        );
+        return 'dropped';
       }
-      return;
+      this.logger.warn({ err: error, videoId: videoId.toString() }, 'Could not check a Mux upload');
+      return 'waiting';
     }
     if (upload.status === 'asset_created' && upload.asset_id) {
-      // Only if still uploading: a retry of this step changes nothing.
+      // Only if still uploading: a repeat of this step changes nothing.
       await this.prisma.video.updateMany({
         where: { id: videoId, status: VideoStatus.UPLOADING },
         data: { status: VideoStatus.PROCESSING, providerJobId: muxJobId.asset(upload.asset_id) },
       });
       this.logger.log({ videoId: videoId.toString() }, 'Mux upload received');
-    } else if (upload.status !== 'waiting') {
-      await this.dropUpload(videoId, upload.status);
+      return 'received';
     }
+    if (upload.status === 'waiting') return 'waiting';
+    await this.dropUpload(videoId, upload.status);
+    return 'dropped';
   }
 
   /** An upload that will never arrive: delete the video, as for an expired upload. */
