@@ -820,6 +820,20 @@ No beta, RC or `next`-tagged versions are used.
   stays `PROCESSING` and must be uploaded again. Or use `webhook` with a real pipeline (Mux, Cloudflare
   Stream, AWS MediaConvert) that calls `POST /api/v1/media/video-webhook`
   (HMAC-signed with `VIDEO_WEBHOOK_SECRET`).
+- **Mux (`VIDEO_PROCESSING_PROVIDER=mux`):** the tutor uploads to our storage
+  as before; Mux downloads the source through a 24-hour signed URL, encodes
+  and streams it. The API checks Mux every 20 seconds and marks the video
+  `READY` or `FAILED` (no Mux webhook to set up). Players get a
+  `stream.mux.com` link instead of our own playlist; both apps already play it.
+  Set `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET` (Mux → Settings → Access Tokens,
+  Mux Video read + write). With `MUX_SIGNING_KEY_ID` and
+  `MUX_SIGNING_KEY_PRIVATE` (Mux → Settings → Signing Keys) new videos are
+  signed and each link expires like ours; without them links are public, so
+  use that only for testing. Mux must be able to reach the storage URL, so a
+  local MinIO does not work: test on the server. Deleting a video deletes its
+  Mux asset. Videos uploaded before switching keep playing from our storage.
+  To move to another Mux account, change the four values; videos made in the
+  old account stop playing there once it is closed, so upload them again.
 - **`pg` driver warning:** some services run independent queries in parallel
   inside a transaction (`Promise.all`). `pg` 8 queues these on the
   transaction's connection, which is correct but logs a deprecation warning

@@ -77,10 +77,17 @@ export interface AppConfig {
     allowedDocumentTypes: string[];
   };
   video: {
-    provider: 'local' | 'ffmpeg' | 'webhook';
+    provider: 'local' | 'ffmpeg' | 'webhook' | 'mux';
     webhookSecret: string;
     ffmpegPath: string;
     ffprobePath: string;
+    mux: {
+      tokenId: string | undefined;
+      tokenSecret: string | undefined;
+      /** Set (both) when playback is signed; null means public links. */
+      signingKey: { id: string; privateKeyPem: string } | null;
+      videoQuality: 'basic' | 'plus';
+    };
   };
   sms: {
     provider: 'console';
@@ -94,6 +101,13 @@ export interface AppConfig {
     ttlSeconds: number;
     limit: number;
   };
+}
+
+/** Mux shows the private key base64-encoded; a PEM pasted as is also works. */
+function muxPrivateKeyPem(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.startsWith('-----BEGIN')) return trimmed.replace(/\\n/g, '\n');
+  return Buffer.from(trimmed, 'base64').toString('utf8');
 }
 
 export function buildAppConfig(env: EnvironmentVariables): AppConfig {
@@ -168,6 +182,18 @@ export function buildAppConfig(env: EnvironmentVariables): AppConfig {
       webhookSecret: env.VIDEO_WEBHOOK_SECRET,
       ffmpegPath: env.FFMPEG_PATH,
       ffprobePath: env.FFPROBE_PATH,
+      mux: {
+        tokenId: env.MUX_TOKEN_ID,
+        tokenSecret: env.MUX_TOKEN_SECRET,
+        signingKey:
+          env.MUX_SIGNING_KEY_ID && env.MUX_SIGNING_KEY_PRIVATE
+            ? {
+                id: env.MUX_SIGNING_KEY_ID,
+                privateKeyPem: muxPrivateKeyPem(env.MUX_SIGNING_KEY_PRIVATE),
+              }
+            : null,
+        videoQuality: env.MUX_VIDEO_QUALITY,
+      },
     },
     sms: {
       provider: env.SMS_PROVIDER,

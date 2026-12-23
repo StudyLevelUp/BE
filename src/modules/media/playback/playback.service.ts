@@ -14,6 +14,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { PlaybackDto } from '../dto/playback.dto';
 import { MediaUrlService } from '../media-url.service';
 import { StorageService } from '../storage/storage.service';
+import { MuxClient } from '../video/mux/mux.client';
+import { muxPlaybackId } from '../video/mux/mux-video-processing.provider';
 import { resolvePlaylistKey, rewriteHlsPlaylist } from './hls-playlist';
 
 /** Route prefix of PlaybackController below /api/v1. */
@@ -71,6 +73,7 @@ export class PlaybackService {
     private readonly jwt: JwtService,
     private readonly storage: StorageService,
     private readonly mediaUrls: MediaUrlService,
+    private readonly mux: MuxClient,
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.auth = config.get('auth', { infer: true });
@@ -87,6 +90,21 @@ export class PlaybackService {
       );
     }
     const ttlSeconds = this.sessionTtlSeconds(video.durationSeconds);
+    const qualities = video.renditions.map((rendition) => videoQualityLabel(rendition.quality));
+    const muxId = muxPlaybackId(video.hlsManifestKey);
+    if (muxId) {
+      // Streamed by Mux: a link signed by our Mux signing key (public when none is set).
+      return toDto(PlaybackDto, {
+        videoId: video.id,
+        manifestUrl: this.mux.streamUrl(muxId, ttlSeconds),
+        expiresAt: new Date(Date.now() + ttlSeconds * 1000),
+        durationSeconds: video.durationSeconds,
+        qualities,
+        thumbnailUrl: video.thumbnailFile
+          ? await this.mediaUrls.viewUrl(video.thumbnailFile)
+          : this.mux.thumbnailUrl(muxId, ttlSeconds),
+      });
+    }
     const token = await this.jwt.signAsync(
       { vid: video.id.toString() } satisfies PlaybackTokenPayload,
       {
@@ -103,7 +121,7 @@ export class PlaybackService {
       manifestUrl: `${this.apiPublicUrl}/api/v1/${PLAYBACK_ROUTE}/${token}/${encodeURIComponent(manifestName)}`,
       expiresAt: new Date(Date.now() + ttlSeconds * 1000),
       durationSeconds: video.durationSeconds,
-      qualities: video.renditions.map((rendition) => videoQualityLabel(rendition.quality)),
+      qualities,
       thumbnailUrl: await this.mediaUrls.viewUrl(video.thumbnailFile),
     });
   }
