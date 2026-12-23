@@ -834,6 +834,28 @@ No beta, RC or `next`-tagged versions are used.
   Mux asset. Videos uploaded before switching keep playing from our storage.
   To move to another Mux account, change the four values; videos made in the
   old account stop playing there once it is closed, so upload them again.
+- **Direct upload to Mux (`MUX_DIRECT_UPLOAD=true`, needs the Mux token):**
+  the tutor's browser sends the file straight to Mux, so nothing is stored
+  twice and it also works on a laptop with a local MinIO. Off by default, and
+  the standard upload keeps working either way, so switching it off is a safe
+  rollback. The tutor app:
+  1. `GET /tutor/video-uploads/options`: `method` is `storage` (use
+     `POST /tutor/video-uploads` as before) or `mux`.
+  2. For `mux`: `POST /tutor/video-uploads/direct` with the same body
+     (`fileName`, `mimeType`, `sizeBytes`, `durationSeconds?`); it returns
+     `videoId`, `uploadUrl` and `expiresAt`.
+  3. `PUT` the file to `uploadUrl` (no auth header; only the
+     `TUTOR_APP_URL` origin is allowed). For large files send it in chunks
+     with `@mux/upchunk`, which shows progress and resumes.
+  4. `POST /tutor/video-uploads/direct/{videoId}/complete` (repeat every
+     few seconds while it answers `UPLOADING`): the API asks Mux at once and
+     the video becomes `PROCESSING`. Attach it then; poll
+     `GET /tutor/videos/{videoId}` until `READY`. To cancel before Mux has
+     the file: `POST /tutor/video-uploads/direct/{videoId}/abort`.
+  An upload that never arrives is dropped when its link expires
+  (`UPLOAD_SESSION_TTL_HOURS`, at most 7 days). Mux keys keep the 20-second
+  check running even with both switches off, so videos already with Mux
+  finish.
 - **`pg` driver warning:** some services run independent queries in parallel
   inside a transaction (`Promise.all`). `pg` 8 queues these on the
   transaction's connection, which is correct but logs a deprecation warning

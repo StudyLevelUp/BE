@@ -61,6 +61,280 @@
         ]
       }
     },
+    "/api/v1/tutor/video-uploads/options": {
+      "get": {
+        "description": "Ask before each upload. `storage`: POST /tutor/video-uploads (resumable parts). `mux`: POST /tutor/video-uploads/direct.",
+        "operationId": "TutorVideosController_options_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoUploadOptionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "How to upload a video: to our storage or straight to Mux",
+        "tags": [
+          "Tutor: video uploads"
+        ]
+      }
+    },
+    "/api/v1/tutor/video-uploads/direct": {
+      "post": {
+        "description": "Creates the video (UPLOADING) and a one-time Mux upload link. PUT the file to `uploadUrl`, then poll GET /tutor/videos/{videoId}: PROCESSING once Mux has the file, then READY. Attach it to a lesson once it is PROCESSING or READY.",
+        "operationId": "TutorVideosController_initiateDirect_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InitiateVideoUploadDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectVideoUploadDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "DIRECT_UPLOAD_DISABLED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Start a direct upload to Mux (MUX_DIRECT_UPLOAD)",
+        "tags": [
+          "Tutor: video uploads"
+        ]
+      }
+    },
+    "/api/v1/tutor/video-uploads/direct/{videoId}/complete": {
+      "post": {
+        "description": "Call after the browser has sent the whole file. Safe to retry. Returns the video status: UPLOADING while Mux is still receiving the file (call again in a few seconds), then PROCESSING or READY.",
+        "operationId": "TutorVideosController_completeDirect_v1",
+        "parameters": [
+          {
+            "name": "videoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoStatusDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "UPLOAD_INVALID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Tell the API a direct upload to Mux has finished",
+        "tags": [
+          "Tutor: video uploads"
+        ]
+      }
+    },
+    "/api/v1/tutor/video-uploads/direct/{videoId}/abort": {
+      "post": {
+        "operationId": "TutorVideosController_abortDirect_v1",
+        "parameters": [
+          {
+            "name": "videoId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "UPLOAD_SESSION_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Cancel a direct upload Mux has not received yet; the video is deleted",
+        "tags": [
+          "Tutor: video uploads"
+        ]
+      }
+    },
     "/api/v1/tutor/video-uploads": {
       "post": {
         "description": "Creates the video (UPLOADING) and an S3 multipart upload. Request part URLs, PUT each part directly to storage, then complete. Attach the video to a lesson or as the course preview afterwards.",
@@ -14702,6 +14976,38 @@
           "requestId"
         ]
       },
+      "VideoUploadOptionsDto": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "enum": [
+              "storage",
+              "mux"
+            ],
+            "type": "string",
+            "description": "`storage`: resumable upload to our storage (POST /tutor/video-uploads). `mux`: POST /tutor/video-uploads/direct, then PUT the file to Mux."
+          },
+          "maxSizeBytes": {
+            "type": "number",
+            "example": 4294967296
+          },
+          "allowedTypes": {
+            "example": [
+              "video/mp4",
+              "video/quicktime"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "method",
+          "maxSizeBytes",
+          "allowedTypes"
+        ]
+      },
       "InitiateVideoUploadDto": {
         "type": "object",
         "properties": {
@@ -14733,6 +15039,88 @@
           "fileName",
           "mimeType",
           "sizeBytes"
+        ]
+      },
+      "DirectVideoUploadDto": {
+        "type": "object",
+        "properties": {
+          "videoId": {
+            "type": "string",
+            "example": "42",
+            "description": "Video id (UPLOADING); poll GET /tutor/videos/{videoId} for its status"
+          },
+          "uploadUrl": {
+            "type": "string",
+            "description": "PUT the file here from the tutor app (no auth header). Large files may be sent in chunks with Content-Range, e.g. with @mux/upchunk, which also resumes after a dropped connection."
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string",
+            "description": "The link stops accepting the file after this time"
+          }
+        },
+        "required": [
+          "videoId",
+          "uploadUrl",
+          "expiresAt"
+        ]
+      },
+      "VideoStatusDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "status": {
+            "enum": [
+              "UPLOADING",
+              "PROCESSING",
+              "READY",
+              "FAILED"
+            ],
+            "type": "string"
+          },
+          "failureReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSeconds": {
+            "type": "number",
+            "nullable": true
+          },
+          "qualities": {
+            "example": [
+              "360p",
+              "720p"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "thumbnailUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "fileName": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "failureReason",
+          "durationSeconds",
+          "qualities",
+          "thumbnailUrl",
+          "fileName",
+          "updatedAt"
         ]
       },
       "UploadedPartDto": {
@@ -14898,64 +15286,6 @@
             }
           }
         }
-      },
-      "VideoStatusDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "example": "42"
-          },
-          "status": {
-            "enum": [
-              "UPLOADING",
-              "PROCESSING",
-              "READY",
-              "FAILED"
-            ],
-            "type": "string"
-          },
-          "failureReason": {
-            "type": "string",
-            "nullable": true
-          },
-          "durationSeconds": {
-            "type": "number",
-            "nullable": true
-          },
-          "qualities": {
-            "example": [
-              "360p",
-              "720p"
-            ],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "thumbnailUrl": {
-            "type": "string",
-            "nullable": true
-          },
-          "fileName": {
-            "type": "string",
-            "nullable": true
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "status",
-          "failureReason",
-          "durationSeconds",
-          "qualities",
-          "thumbnailUrl",
-          "fileName",
-          "updatedAt"
-        ]
       },
       "PlaybackDto": {
         "type": "object",

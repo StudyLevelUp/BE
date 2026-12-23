@@ -9,6 +9,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { VideoStatusDto } from '../dto/video.dto';
 import { MediaFilesService } from '../media-files.service';
 import { MediaUrlService } from '../media-url.service';
+import { MuxClient } from './mux/mux.client';
+import { muxPlaybackId } from './mux/mux-video-processing.provider';
 import type { PlaybackDto } from '../dto/playback.dto';
 import {
   PlaybackService,
@@ -19,6 +21,7 @@ import {
 const statusSelect = {
   id: true,
   status: true,
+  hlsManifestKey: true,
   failureReason: true,
   durationSeconds: true,
   updatedAt: true,
@@ -31,6 +34,9 @@ const statusSelect = {
     take: 1,
   },
 } satisfies Prisma.VideoSelect;
+
+/** A Mux poster link in a status answer lasts as long as our signed file links. */
+const THUMBNAIL_TTL_SECONDS = 3600;
 
 type VideoStatusRow = Prisma.VideoGetPayload<{ select: typeof statusSelect }>;
 
@@ -47,6 +53,7 @@ export class VideoLibraryService {
     private readonly files: MediaFilesService,
     private readonly mediaUrls: MediaUrlService,
     private readonly playback: PlaybackService,
+    private readonly mux: MuxClient,
   ) {}
 
   /** T-VID-04: the tutor watches their own processed video, e.g. to place chapter marks. */
@@ -174,6 +181,13 @@ export class VideoLibraryService {
     );
   }
 
+  /** Our stored poster, or Mux's for a video Mux streams. */
+  private async thumbnailUrl(video: VideoStatusRow): Promise<string | null> {
+    const muxId = muxPlaybackId(video.hlsManifestKey);
+    if (!video.thumbnailFile && muxId) return this.mux.thumbnailUrl(muxId, THUMBNAIL_TTL_SECONDS);
+    return this.mediaUrls.viewUrl(video.thumbnailFile);
+  }
+
   private async toStatusDto(video: VideoStatusRow): Promise<VideoStatusDto> {
     return toDto(VideoStatusDto, {
       id: video.id,
@@ -181,7 +195,7 @@ export class VideoLibraryService {
       failureReason: video.failureReason,
       durationSeconds: video.status === VideoStatus.READY ? video.durationSeconds : null,
       qualities: video.renditions.map((rendition) => videoQualityLabel(rendition.quality)),
-      thumbnailUrl: await this.mediaUrls.viewUrl(video.thumbnailFile),
+      thumbnailUrl: await this.thumbnailUrl(video),
       fileName:
         video.sourceFile?.originalFilename ?? video.uploadSessions[0]?.originalFilename ?? null,
       updatedAt: video.updatedAt,

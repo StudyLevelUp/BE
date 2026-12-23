@@ -2,18 +2,17 @@ import { createVerify, generateKeyPairSync } from 'node:crypto';
 import type { ConfigService } from '@nestjs/config';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VideoQuality } from '../../../../generated/prisma/enums';
-import { MuxApiError, MuxClient } from './mux.client';
+import { MuxApiError, MuxClient, muxJobId } from './mux.client';
 import { muxAssetResult, muxManifestKey, muxPlaybackId } from './mux-video-processing.provider';
 
 const PREFIX = 'videos/42/';
 
-function client(options: { signed?: boolean; provider?: string } = {}): {
+function client(options: { signed?: boolean; directUpload?: boolean } = {}): {
   mux: MuxClient;
   publicKey: string;
 } {
   const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const video = {
-    provider: options.provider ?? 'mux',
     mux: {
       tokenId: 'token-id',
       tokenSecret: 'token-secret',
@@ -21,6 +20,7 @@ function client(options: { signed?: boolean; provider?: string } = {}): {
         ? { id: 'key-1', privateKeyPem: privateKey.export({ type: 'pkcs1', format: 'pem' }) }
         : null,
       videoQuality: 'basic',
+      directUpload: options.directUpload ?? false,
     },
   };
   const config = { get: () => video } as unknown as ConfigService;
@@ -161,8 +161,75 @@ describe('MuxClient', () => {
     await expect(mux.deleteAsset('broken')).rejects.toBeInstanceOf(MuxApiError);
   });
 
-  it('knows whether new uploads go to Mux', () => {
-    expect(client().mux.isProvider).toBe(true);
-    expect(client({ provider: 'ffmpeg' }).mux.isProvider).toBe(false);
+  it('offers direct upload only when switched on', () => {
+    expect(client().mux.directUpload).toBe(false);
+    expect(client({ directUpload: true }).mux.directUpload).toBe(true);
+  });
+});
+
+describe('muxJobId', () => {
+  it('labels and reads back assets and uploads', () => {
+    expect(muxJobId.parse(muxJobId.asset('A1'))).toEqual({ kind: 'asset', id: 'A1' });
+    expect(muxJobId.parse(muxJobId.upload('U1'))).toEqual({ kind: 'upload', id: 'U1' });
+  });
+
+  it('ignores job ids of other pipelines', () => {
+    expect(muxJobId.parse('mediaconvert-123')).toBeNull();
+    expect(muxJobId.parse(null)).toBeNull();
+  });
+});
+
+describe('MuxClient direct uploads', () => {
+  const json = (body: unknown, status = 200) =>
+    new Response(JSON.stringify({ data: body }), { status });
+
+  it('opens an upload for the tutor app origin with the asset settings', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(json({ id: 'U1', url: 'https://upload.mux/U1', status: 'waiting' }, 201));
+    vi.stubGlobal('fetch', fetchMock);
+    const { mux } = client({ directUpload: true });
+    await expect(mux.createUpload('https://tutor.example', 3600, 'video:7')).resolves.toMatchObject(
+      { id: 'U1', url: 'https://upload.mux/U1' },
+    );
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.mux.com/video/v1/uploads');
+    expect(JSON.parse(init.body as string)).toEqual({
+      cors_origin: 'https://tutor.example',
+      timeout: 3600,
+      new_asset_settings: {
+        playback_policy: ['public'],
+        video_quality: 'basic',
+        passthrough: 'video:7',
+      },
+    });
+  });
+
+  it('deletes the asset of a finished upload, and cancels an open one', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(json({ id: 'U1', status: 'asset_created', asset_id: 'A9' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(json({ id: 'U2', status: 'waiting' }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { mux } = client();
+    await mux.deleteJob(muxJobId.upload('U1'));
+    await mux.deleteJob(muxJobId.upload('U2'));
+    const calls = (fetchMock.mock.calls as [string, RequestInit][]).map(
+      ([url, init]) => `${init.method ?? ''} ${url}`,
+    );
+    expect(calls).toEqual([
+      'GET https://api.mux.com/video/v1/uploads/U1',
+      'DELETE https://api.mux.com/video/v1/assets/A9',
+      'GET https://api.mux.com/video/v1/uploads/U2',
+      'PUT https://api.mux.com/video/v1/uploads/U2/cancel',
+    ]);
+  });
+
+  it('treats cancelling an upload that is no longer open as done', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 400 })));
+    const { mux } = client();
+    await expect(mux.cancelUpload('U1')).resolves.toBeUndefined();
   });
 });

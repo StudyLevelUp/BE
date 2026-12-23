@@ -7,7 +7,7 @@ import {
   type VideoProcessingResult,
   type VideoRenditionResult,
 } from '../video-processing.provider';
-import type { MuxAsset, MuxClient } from './mux.client';
+import { type MuxAsset, type MuxClient, muxJobId } from './mux.client';
 
 /** How long Mux may take to start downloading the source (its queue can be slow). */
 const SOURCE_URL_TTL_SECONDS = 24 * 3600;
@@ -84,6 +84,6 @@ export class MuxVideoProcessingProvider extends VideoProcessingProvider {
       { videoId: request.videoId.toString(), assetId: asset.id },
       'Mux asset created',
     );
-    return { jobId: asset.id };
+    return { jobId: muxJobId.asset(asset.id) };
   }
 }

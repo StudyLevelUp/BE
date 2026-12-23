@@ -87,6 +87,8 @@ export interface AppConfig {
       /** Set (both) when playback is signed; null means public links. */
       signingKey: { id: string; privateKeyPem: string } | null;
       videoQuality: 'basic' | 'plus';
+      /** The tutor app may upload straight to Mux. */
+      directUpload: boolean;
     };
   };
   sms: {
@@ -193,6 +195,7 @@ export function buildAppConfig(env: EnvironmentVariables): AppConfig {
               }
             : null,
         videoQuality: env.MUX_VIDEO_QUALITY,
+        directUpload: env.MUX_DIRECT_UPLOAD,
       },
     },
     sms: {

@@ -115,6 +115,40 @@ export class PartUrlsDto {
 }
 
 /** Processing state of a video (T-VID-06, T-VID-09). */
+/** `GET /tutor/video-uploads/options`: how the tutor app should upload. */
+export class VideoUploadOptionsDto {
+  @ApiProperty({
+    enum: ['storage', 'mux'],
+    description:
+      '`storage`: resumable upload to our storage (POST /tutor/video-uploads). `mux`: POST /tutor/video-uploads/direct, then PUT the file to Mux.',
+  })
+  @Expose()
+  method!: 'storage' | 'mux';
+
+  @ApiProperty({ example: 4294967296 }) @Expose() maxSizeBytes!: number;
+
+  @ApiProperty({ type: [String], example: ['video/mp4', 'video/quicktime'] })
+  @Expose()
+  allowedTypes!: string[];
+}
+
+/** `POST /tutor/video-uploads/direct`: a one-time Mux upload link (MUX_DIRECT_UPLOAD). */
+export class DirectVideoUploadDto {
+  @ExposeId('Video id (UPLOADING); poll GET /tutor/videos/{videoId} for its status')
+  videoId!: bigint;
+
+  @ApiProperty({
+    description:
+      'PUT the file here from the tutor app (no auth header). Large files may be sent in chunks with Content-Range, e.g. with @mux/upchunk, which also resumes after a dropped connection.',
+  })
+  @Expose()
+  uploadUrl!: string;
+
+  @ApiProperty({ description: 'The link stops accepting the file after this time' })
+  @Expose()
+  expiresAt!: Date;
+}
+
 export class VideoStatusDto {
   @ExposeId() id!: bigint;
   @ApiProperty({ enum: VideoStatus }) @Expose() status!: VideoStatus;

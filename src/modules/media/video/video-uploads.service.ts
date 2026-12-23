@@ -12,15 +12,19 @@ import { UploadStatus, VideoStatus } from '../../../generated/prisma/enums';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
   type CompleteVideoUploadDto,
+  DirectVideoUploadDto,
   type InitiateVideoUploadDto,
   PartUrlsDto,
   type PartUrlsRequestDto,
   UploadSessionDto,
+  VideoUploadOptionsDto,
   type VideoStatusDto,
 } from '../dto/video.dto';
 import { safeOriginalFilename } from '../images/image-upload.service';
 import { MediaFilesService, videoStoragePrefix } from '../media-files.service';
 import { StorageService, type UploadedPart } from '../storage/storage.service';
+import { MuxClient, muxJobId } from './mux/mux.client';
+import { MuxStatusPoller } from './mux/mux-status.poller';
 import { VideoLibraryService } from './video-library.service';
 import { VideoProcessingProvider } from './video-processing.provider';
 import { VideoStatusService } from './video-status.service';
@@ -31,6 +35,8 @@ const MAX_PARTS = 10_000;
 const MIN_PART_BYTES = 5 * MB;
 /** Lifetime of a presigned part URL. */
 const PART_URL_TTL_SECONDS = 3600;
+/** Mux keeps a direct upload open for at most 7 days. */
+const MAX_DIRECT_UPLOAD_SECONDS = 7 * 86_400;
 
 const EXTENSIONS: Readonly<Record<string, string>> = {
   'video/mp4': 'mp4',
@@ -58,6 +64,7 @@ export function choosePartSize(sizeBytes: number, configuredPartBytes: number): 
 export class VideoUploadsService {
   private readonly logger = new Logger(VideoUploadsService.name);
   private readonly uploads: AppConfig['uploads'];
+  private readonly tutorAppUrl: string;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -66,12 +73,139 @@ export class VideoUploadsService {
     private readonly provider: VideoProcessingProvider,
     private readonly status: VideoStatusService,
     private readonly library: VideoLibraryService,
+    private readonly mux: MuxClient,
+    private readonly muxStatus: MuxStatusPoller,
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.uploads = config.get('uploads', { infer: true });
+    this.tutorAppUrl = config.get('apps', { infer: true }).tutorAppUrl;
   }
 
-  async initiate(userId: bigint, dto: InitiateVideoUploadDto): Promise<UploadSessionDto> {
+  /** Which upload the tutor app should use, with the limits it checks before starting. */
+  options(): VideoUploadOptionsDto {
+    return toDto(VideoUploadOptionsDto, {
+      method: this.mux.directUpload ? 'mux' : 'storage',
+      maxSizeBytes: this.uploads.maxVideoBytes,
+      allowedTypes: this.uploads.allowedVideoTypes,
+    });
+  }
+
+  /**
+   * Direct upload to Mux (MUX_DIRECT_UPLOAD): creates the video (UPLOADING)
+   * and a one-time Mux upload link that only the tutor app's origin may use.
+   * The browser sends the file straight to Mux; MuxStatusPoller then moves
+   * the video to PROCESSING and READY. Nothing is stored in our storage.
+   */
+  async initiateDirect(userId: bigint, dto: InitiateVideoUploadDto): Promise<DirectVideoUploadDto> {
+    if (!this.mux.directUpload) {
+      throw AppException.conflict(
+        ErrorCode.DIRECT_UPLOAD_DISABLED,
+        'Direct upload is turned off. Use the standard upload.',
+      );
+    }
+    const mimeType = this.checkFile(dto);
+    const timeoutSeconds = Math.min(this.uploads.sessionTtlHours * 3600, MAX_DIRECT_UPLOAD_SECONDS);
+    // The tutor's file name and size are kept; the file itself only goes to Mux.
+    const video = await this.prisma.$transaction(async (tx) => {
+      const sourceFile = await tx.mediaFile.create({
+        data: {
+          uploadedById: userId,
+          storageKey: `videos/direct/${randomUUID()}`,
+          originalFilename: safeOriginalFilename(dto.fileName),
+          mimeType,
+          sizeBytes: BigInt(dto.sizeBytes),
+        },
+        select: { id: true },
+      });
+      return tx.video.create({
+        data: {
+          uploadedById: userId,
+          status: VideoStatus.UPLOADING,
+          durationSeconds: dto.durationSeconds ?? null,
+          sourceFileId: sourceFile.id,
+        },
+        select: { id: true },
+      });
+    });
+    try {
+      const upload = await this.mux.createUpload(
+        this.tutorAppUrl,
+        timeoutSeconds,
+        `video:${video.id.toString()}`,
+      );
+      await this.prisma.video.update({
+        where: { id: video.id },
+        data: { providerJobId: muxJobId.upload(upload.id) },
+      });
+      return toDto(DirectVideoUploadDto, {
+        videoId: video.id,
+        uploadUrl: upload.url,
+        expiresAt: new Date(Date.now() + timeoutSeconds * 1000),
+      });
+    } catch (error: unknown) {
+      this.logger.error({ err: error }, 'Could not open a Mux direct upload');
+      await this.files.removeVideos([video.id]);
+      throw new AppException(
+        503,
+        ErrorCode.SERVICE_UNAVAILABLE,
+        'The video service is not available right now. Please try again in a few minutes.',
+      );
+    }
+  }
+
+  /**
+   * Called by the tutor app once the browser has sent the whole file to Mux:
+   * asks Mux at once instead of waiting for the next status check. Safe to
+   * repeat. The answer is the video status: UPLOADING while Mux is still
+   * receiving the file (call again shortly), then PROCESSING or READY.
+   */
+  async completeDirect(videoId: bigint): Promise<VideoStatusDto> {
+    const video = await this.prisma.video.findUnique({
+      where: { id: videoId },
+      select: { status: true, providerJobId: true },
+    });
+    if (video?.status === VideoStatus.UPLOADING) {
+      if (muxJobId.parse(video.providerJobId)?.kind !== 'upload') {
+        throw AppException.conflict(
+          ErrorCode.UPLOAD_INVALID,
+          'This video is not a direct upload. Use the standard upload.',
+        );
+      }
+      const state = await this.muxStatus.syncUpload(videoId, video.providerJobId);
+      if (state === 'dropped') {
+        throw AppException.conflict(
+          ErrorCode.UPLOAD_INVALID,
+          'The upload did not arrive. Upload the video again.',
+        );
+      }
+    }
+    return this.library.status(videoId);
+  }
+
+  /**
+   * Cancels a direct upload that Mux has not received yet: the Mux upload is
+   * cancelled and the video deleted. Once Mux has the file it is a normal
+   * video; delete it from the video library instead.
+   */
+  async abortDirect(videoId: bigint): Promise<void> {
+    const video = await this.prisma.video.findUnique({
+      where: { id: videoId },
+      select: { status: true, providerJobId: true },
+    });
+    if (
+      video?.status !== VideoStatus.UPLOADING ||
+      muxJobId.parse(video.providerJobId)?.kind !== 'upload'
+    ) {
+      throw AppException.conflict(
+        ErrorCode.UPLOAD_SESSION_CLOSED,
+        'This upload has already finished or been cancelled.',
+      );
+    }
+    await this.files.removeVideos([videoId]);
+  }
+
+  /** Checks type and size against the upload limits; returns the normalised MIME type. */
+  private checkFile(dto: InitiateVideoUploadDto): string {
     const mimeType = dto.mimeType.toLowerCase();
     if (!this.uploads.allowedVideoTypes.includes(mimeType)) {
       throw new AppException(
@@ -86,6 +220,11 @@ export class VideoUploadsService {
         `The video is too large. The limit is ${Math.floor(this.uploads.maxVideoBytes / MB)} MB.`,
       );
     }
+    return mimeType;
+  }
+
+  async initiate(userId: bigint, dto: InitiateVideoUploadDto): Promise<UploadSessionDto> {
+    const mimeType = this.checkFile(dto);
     const partSizeBytes = choosePartSize(dto.sizeBytes, this.uploads.partSizeBytes);
     const fileName = safeOriginalFilename(dto.fileName);
     const extension =
