@@ -10,6 +10,7 @@ import type { PrismaTx } from '../../../prisma/prisma.client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { MediaFilesService } from '../media-files.service';
 import { StorageService } from '../storage/storage.service';
+import { OPTIMIZED_IMAGE, optimizeImage } from './image-optimizer';
 
 /** Form field name for every single-image upload endpoint. */
 export const IMAGE_FIELD = 'file';
@@ -84,8 +85,9 @@ export const ImageUploadMulterModule = MulterModule.registerAsync({
 
 /**
  * Small image uploads through the API (profile photos, thumbnails, question
- * images): validated by content, stored under a random key, recorded in
- * `media_files`. Videos never pass through here (direct multipart uploads).
+ * images): validated by content, made small (see optimizeImage), stored
+ * under a random key, recorded in `media_files`. Videos never pass through
+ * here (direct multipart uploads).
  */
 @Injectable()
 export class ImageUploadService {
@@ -126,12 +128,20 @@ export class ImageUploadService {
         `Upload a ${this.uploads.allowedImageTypes.map((t) => t.replace('image/', '').toUpperCase()).join(', ')} image.`,
       );
     }
-    const storageKey = `images/${folder}/${ownerId.toString()}/${randomUUID()}.${type.extension}`;
-    await this.storage.putObject(storageKey, file.buffer, type.mimeType);
+    const body = await optimizeImage(file.buffer, folder).catch((error: unknown) => {
+      this.logger.warn({ err: error }, 'Could not read an uploaded image');
+      throw AppException.badRequest(
+        ErrorCode.UPLOAD_INVALID,
+        'This image cannot be read. Choose another one.',
+        { field: IMAGE_FIELD },
+      );
+    });
+    const storageKey = `images/${folder}/${ownerId.toString()}/${randomUUID()}.${OPTIMIZED_IMAGE.extension}`;
+    await this.storage.putObject(storageKey, body, OPTIMIZED_IMAGE.mimeType);
     return {
       storageKey,
-      mimeType: type.mimeType,
-      sizeBytes: file.size,
+      mimeType: OPTIMIZED_IMAGE.mimeType,
+      sizeBytes: body.length,
       originalFilename: safeOriginalFilename(file.originalname),
     };
   }
