@@ -1792,6 +1792,32 @@
             }
           },
           {
+            "name": "examYear",
+            "required": false,
+            "in": "query",
+            "description": "Filter by A/L exam year",
+            "schema": {
+              "minimum": 2020,
+              "maximum": 2100,
+              "example": 2027,
+              "type": "number"
+            }
+          },
+          {
+            "name": "medium",
+            "required": false,
+            "in": "query",
+            "description": "Filter by teaching medium",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "SINHALA",
+                "ENGLISH",
+                "TAMIL"
+              ]
+            }
+          },
+          {
             "name": "sort",
             "required": false,
             "in": "query",

@@ -120,6 +120,13 @@ export class CatalogueService {
     if (query.subjectId !== undefined) {
       conditions.push(Prisma.sql`c.subject_id = ${query.subjectId}`);
     }
+    if (query.examYear !== undefined) {
+      conditions.push(Prisma.sql`c.target_exam_year = ${query.examYear}`);
+    }
+    if (query.medium !== undefined) {
+      // Stored in lower case (@map in the schema).
+      conditions.push(Prisma.sql`c.medium = ${query.medium.toLowerCase()}::medium_type`);
+    }
     const term = query.q?.normalize('NFC');
     if (term) conditions.push(this.searchCondition(term));
     const where = Prisma.join(conditions, ' AND ');

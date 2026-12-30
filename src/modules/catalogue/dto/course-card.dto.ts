@@ -31,6 +31,19 @@ export class CatalogueQueryDto extends PageQueryDto {
   @Max(32_767)
   subjectId?: number;
 
+  @ApiPropertyOptional({ description: 'Filter by A/L exam year', example: 2027 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(2020)
+  @Max(2100)
+  examYear?: number;
+
+  @ApiPropertyOptional({ enum: MediumType, description: 'Filter by teaching medium' })
+  @IsOptional()
+  @IsEnum(MediumType)
+  medium?: MediumType;
+
   @ApiPropertyOptional({ enum: CourseSort, default: CourseSort.Newest, description: 'S-CAT-04' })
   @IsOptional()
   @IsEnum(CourseSort)

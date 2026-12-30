@@ -70,6 +70,24 @@ describe('Course search', () => {
     expect(await search(q)).toEqual([]);
   });
 
+  it.each([
+    ['its exam year', 'examYear=2027', true],
+    ['another exam year', 'examYear=2028', false],
+    ['its medium', 'medium=SINHALA', true],
+    ['another medium', 'medium=ENGLISH', false],
+    ['its exam year and medium', 'examYear=2027&medium=SINHALA', true],
+    ['its exam year and another medium', 'examYear=2027&medium=TAMIL', false],
+  ])('filters by %s', async (_label, filter, found) => {
+    const res = await s.http
+      .get(`/public/courses?q=${encodeURIComponent(tag)}&${filter}&pageSize=50`)
+      .expect(200);
+    expect(bodyOf<CoursePage>(res).items.map((item) => item.id)).toEqual(found ? [courseId] : []);
+  });
+
+  it.each(['examYear=abc', 'examYear=1999', 'medium=FRENCH'])('refuses %s', async (filter) => {
+    await s.http.get(`/public/courses?${filter}`).expect(400);
+  });
+
   it('finds a lesson renamed after the course was indexed, once the stale courses are rebuilt', async () => {
     const lesson = await t.prisma.lesson.findFirstOrThrow({
       where: { subunit: { unit: { courseId: BigInt(courseId) } }, visibility: 'READY' },
