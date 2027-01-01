@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../../common/authorization/auth-user';
@@ -7,9 +8,18 @@ import { normalizeEmail, normalizeSriLankanMobile } from '../../common/utils/con
 import type { AppConfig } from '../../config/app-config';
 import type { AppConfigService } from '../../config/config.module';
 import { Prisma } from '../../generated/prisma/client';
-import { AccountStatus, UiLanguage, UserRole } from '../../generated/prisma/enums';
+import {
+  AccountStatus,
+  AlStream,
+  MediumType,
+  OrderStatus,
+  UiLanguage,
+  UserRole,
+} from '../../generated/prisma/enums';
+import type { PrismaTx } from '../../prisma/prisma.client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../media/storage/storage.service';
+import { RatingStatsService } from '../reviews/rating-stats.service';
 import type { LoginLookup } from '../users/users.service';
 import type {
   ChangePasswordDto,
@@ -18,6 +28,12 @@ import type {
 } from './dto/auth-request.dto';
 import { PasswordService } from './password/password.service';
 import { SessionService, type ClientMeta, type IssuedTokens } from './sessions/session.service';
+
+/** Orders without money behind them: nothing to keep when the account goes. */
+const NEVER_PAID = {
+  status: { notIn: [OrderStatus.PAID, OrderStatus.REFUNDED] },
+  payments: { none: {} },
+} satisfies Prisma.OrderWhereInput;
 
 const INVALID_CREDENTIALS = 'Email/mobile or password is incorrect.';
 
@@ -31,6 +47,7 @@ export class AuthService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly storage: StorageService,
+    private readonly ratingStats: RatingStatsService,
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.auth = config.get('auth', { infer: true });
@@ -263,6 +280,10 @@ export class AuthService {
    * the profile, enrolments, progress, attempts, notes, reviews, sessions and
    * tokens; reports and feedback stay anonymously (FK SET NULL). Uploaded
    * files (the profile photo) are removed from storage after the commit.
+   *
+   * Orders that were paid are kept for the accounts and the tutor's earnings.
+   * They need their student row, so that row stays with nothing personal in it
+   * (see anonymizeStudent).
    */
   async deleteStudentAccount(user: AuthUser, dto: DeleteAccountDto): Promise<void> {
     const account = await this.prisma.user.findUniqueOrThrow({
@@ -287,7 +308,21 @@ export class AuthService {
         where: { uploadedById: user.id },
         select: { id: true, storageKey: true },
       });
-      await tx.user.delete({ where: { id: user.id } });
+      // Locks the orders, so a payment cannot be recorded half-way through.
+      await tx.$queryRaw`SELECT order_id FROM orders WHERE student_id = ${user.id} FOR UPDATE`;
+      const reviewed = await tx.enrolment.findMany({
+        where: { studentId: user.id, review: { isNot: null } },
+        orderBy: { courseId: 'asc' },
+        select: { courseId: true },
+      });
+      await tx.enrolment.deleteMany({ where: { studentId: user.id } });
+      await tx.order.deleteMany({ where: { studentId: user.id, ...NEVER_PAID } });
+      if (await tx.order.count({ where: { studentId: user.id } })) {
+        await this.anonymizeStudent(tx, user.id);
+      } else {
+        await tx.user.delete({ where: { id: user.id } });
+      }
+      for (const { courseId } of reviewed) await this.ratingStats.recompute(courseId, tx);
       await tx.mediaFile.deleteMany({ where: { id: { in: files.map((f) => f.id) } } });
       return files.map((f) => f.storageKey);
     });
@@ -296,6 +331,48 @@ export class AuthService {
         { err: error, count: storageKeys.length },
         'Could not delete storage objects of a deleted account',
       );
+    });
+  }
+
+  /**
+   * Empties a student whose paid orders are kept: no name, contact, study
+   * details, photo, sessions or history, and no way to sign in. The address
+   * satisfies users_has_login_id and frees the real one for a new account.
+   */
+  private async anonymizeStudent(tx: PrismaTx, userId: bigint): Promise<void> {
+    await tx.userSession.deleteMany({ where: { userId } });
+    await tx.authToken.deleteMany({ where: { userId } });
+    await tx.notification.deleteMany({ where: { userId } });
+    await tx.studyActivityDay.deleteMany({ where: { studentId: userId } });
+    await tx.problemReport.updateMany({
+      where: { reporterId: userId },
+      data: { reporterId: null },
+    });
+    await tx.platformFeedback.updateMany({ where: { userId }, data: { userId: null } });
+    await tx.studentProfile.updateMany({
+      where: { id: userId },
+      data: {
+        fullName: 'Deleted account',
+        schoolId: null,
+        districtId: null,
+        alYear: null,
+        medium: MediumType.SINHALA,
+        stream: AlStream.PHYSICAL_SCIENCE,
+        photoFileId: null,
+      },
+    });
+    await tx.user.update({
+      where: { id: userId },
+      data: {
+        email: `deleted-${userId}@deleted.invalid`,
+        phone: null,
+        // The database wants a password here: a random one nobody knows.
+        passwordHash: await this.passwords.hash(randomBytes(32).toString('base64url')),
+        accountStatus: AccountStatus.SUSPENDED,
+        emailVerifiedAt: null,
+        phoneVerifiedAt: null,
+        lastLoginAt: null,
+      },
     });
   }
 

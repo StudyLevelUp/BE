@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import type { AppConfigService } from '../../config/config.module';
+import { RatingStatsService } from '../reviews/rating-stats.service';
 import { UsersModule } from '../users/users.module';
 import { AuthCookieService } from './auth-cookie.service';
 import { AuthMaintenanceService } from './auth-maintenance.service';
@@ -43,6 +44,7 @@ import { TutorInviteService } from './tutor-invite.service';
     TrustedOriginGuard,
     JwtStrategy,
     AuthMaintenanceService,
+    RatingStatsService,
     { provide: SmsService, useClass: ConsoleSmsService },
   ],
   exports: [SessionService, PasswordService, TutorInviteService],
