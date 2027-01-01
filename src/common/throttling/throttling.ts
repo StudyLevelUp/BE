@@ -8,8 +8,9 @@ import { REFRESH_COOKIE_NAMES } from '../../modules/auth/auth.constants';
 export const THROTTLER_DEFAULT = 'default';
 /** Credentials, resets, refresh: 5/min per IP + account identifier. */
 export const THROTTLER_AUTH = 'auth';
-/** Same routes: 60/min per IP, so cycling identifiers cannot bypass the limit
- *  while a school lab behind one IP can still log in. */
+/** Same routes: 300/min per IP, so cycling identifiers cannot bypass the limit.
+ *  Wide, because the apps pass log ins and refreshes on from their own address
+ *  while they live on another site than the API: many students then share one IP. */
 export const THROTTLER_AUTH_IP = 'auth-ip';
 /** Player progress heartbeats. */
 export const THROTTLER_HEARTBEAT = 'heartbeat';
@@ -40,9 +41,11 @@ function bodyString(body: unknown, key: string): string | undefined {
 
 /**
  * The account (or token) an auth request is about, hashed so no email or
- * phone number sits in throttler storage.
+ * phone number sits in throttler storage. Undefined when it names nobody,
+ * such as a refresh without a cookie: there is nothing to guess there, and
+ * strangers behind one IP must not use up each other's budget.
  */
-function authSubject(req: Request): string {
+function authSubject(req: Request): string | undefined {
   const body: unknown = req.body;
   const identifier =
     bodyString(body, 'identifier') ??
@@ -56,7 +59,8 @@ function authSubject(req: Request): string {
     .map((name) => cookies?.[name])
     .find((value) => value !== undefined && value.length > 0);
   if (refreshCookie) return shortHash(refreshCookie);
-  return 'anon';
+  const authorization = req.headers.authorization;
+  return authorization ? shortHash(authorization) : undefined;
 }
 
 const clientIp = (req: Request): string => req.ip ?? req.socket.remoteAddress ?? 'unknown';
@@ -84,16 +88,18 @@ export function buildThrottlerOptions(throttle: AppConfig['throttle']): Throttle
         name: THROTTLER_AUTH,
         ttl: seconds(60),
         limit: 5,
-        skipIf: (context) => !hasMetadata(context, AUTH_RATE_LIMIT_KEY),
+        skipIf: (context) =>
+          !hasMetadata(context, AUTH_RATE_LIMIT_KEY) ||
+          authSubject(context.switchToHttp().getRequest<Request>()) === undefined,
         getTracker: (raw: Record<string, unknown>) => {
           const req = asRequest(raw);
-          return `${clientIp(req)}|${authSubject(req)}`;
+          return `${clientIp(req)}|${authSubject(req) ?? ''}`;
         },
       },
       {
         name: THROTTLER_AUTH_IP,
         ttl: seconds(60),
-        limit: 60,
+        limit: 300,
         skipIf: (context) => !hasMetadata(context, AUTH_RATE_LIMIT_KEY),
         getTracker: (raw: Record<string, unknown>) => clientIp(asRequest(raw)),
       },
