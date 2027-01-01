@@ -66,7 +66,7 @@ export class S3StorageService extends StorageService implements OnApplicationShu
   presignGet(
     key: string,
     ttlSeconds: number,
-    options?: { downloadName?: string },
+    options?: { downloadName?: string; signedAt?: Date },
   ): Promise<string> {
     return getSignedUrl(
       this.signer,
@@ -77,7 +77,10 @@ export class S3StorageService extends StorageService implements OnApplicationShu
           ? { ResponseContentDisposition: attachmentDisposition(options.downloadName) }
           : {}),
       }),
-      { expiresIn: ttlSeconds },
+      {
+        expiresIn: ttlSeconds,
+        ...(options?.signedAt ? { signingDate: options.signedAt } : {}),
+      },
     );
   }
 

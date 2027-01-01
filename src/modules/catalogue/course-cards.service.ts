@@ -78,7 +78,7 @@ export class CourseCardsService {
           slug: row.slug,
           title: row.title,
           shortDescription: row.shortDescription,
-          thumbnailUrl: await this.mediaUrls.viewUrl(row.thumbnailFile),
+          thumbnailUrl: await this.mediaUrls.publicImageUrl(row.thumbnailFile),
           medium: row.medium,
           targetExamYear: row.targetExamYear,
           publishedAt: row.publishedAt,
@@ -86,7 +86,7 @@ export class CourseCardsService {
           tutor: {
             id: row.tutor.id,
             displayName: row.tutor.displayName,
-            photoUrl: await this.mediaUrls.viewUrl(row.tutor.photoFile),
+            photoUrl: await this.mediaUrls.publicImageUrl(row.tutor.photoFile),
           },
           averageRating: decimalToNumber(row.ratingStats?.averageRating) ?? 0,
           ratingCount: row.ratingStats?.ratingCount ?? 0,

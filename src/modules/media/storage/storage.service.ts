@@ -7,11 +7,14 @@ export abstract class StorageService {
   /** Uploads a small object (images, PDFs) from memory. */
   abstract putObject(key: string, body: Buffer, contentType: string): Promise<void>;
 
-  /** Short-lived signed GET URL. `downloadName` forces a download with that file name. */
+  /**
+   * Signed GET URL. `downloadName` forces a download with that file name;
+   * `signedAt` starts the lifetime at that moment instead of now.
+   */
   abstract presignGet(
     key: string,
     ttlSeconds: number,
-    options?: { downloadName?: string },
+    options?: { downloadName?: string; signedAt?: Date },
   ): Promise<string>;
 
   /**
