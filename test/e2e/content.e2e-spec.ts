@@ -153,13 +153,13 @@ describe('Back-office content: coming soon and quotes', () => {
     let res = await s.http
       .post('/backoffice/quotes', {
         token: admin.token,
-        body: { quoteText: text, attribution: 'Sisu', placement: 'HOME' },
+        body: { quoteText: text, attribution: 'eLearner', placement: 'HOME' },
       })
       .expect(201);
     const quote = bodyOf<Quote>(res);
     expect(quote).toMatchObject({
       quoteText: text,
-      attribution: 'Sisu',
+      attribution: 'eLearner',
       placement: 'HOME',
       hasImage: false,
       isActive: true,
