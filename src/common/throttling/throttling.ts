@@ -52,7 +52,9 @@ function authSubject(req: Request): string | undefined {
     bodyString(body, 'email') ??
     bodyString(body, 'mobile') ??
     bodyString(body, 'token') ??
-    bodyString(body, 'refreshToken');
+    bodyString(body, 'refreshToken') ??
+    bodyString(body, 'signupToken') ??
+    bodyString(body, 'credential');
   if (identifier) return shortHash(identifier.trim().toLowerCase());
   const cookies = req.cookies as Record<string, string | undefined> | undefined;
   const refreshCookie = Object.values(REFRESH_COOKIE_NAMES)

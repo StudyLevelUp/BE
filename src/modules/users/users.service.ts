@@ -39,6 +39,7 @@ export class UsersService {
         preferredLanguage: true,
         email: true,
         phone: true,
+        passwordHash: true,
         createdAt: true,
         studentProfiles: { select: { fullName: true }, take: 1 },
         tutorProfiles: {
@@ -61,6 +62,7 @@ export class UsersService {
       tutorStatus: tutor?.approvalStatus ?? null,
       email: user.email,
       phone: user.phone,
+      hasPassword: user.passwordHash !== null,
       createdAt: user.createdAt,
     });
   }

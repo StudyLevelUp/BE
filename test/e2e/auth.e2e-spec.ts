@@ -14,10 +14,12 @@ import { createTestApp, type TestApp } from './support/test-app';
 describe('Student auth: register -> login -> refresh -> logout', () => {
   let t: TestApp;
   let http: Http;
+  let scenario: Scenario;
 
   beforeAll(async () => {
     t = await createTestApp();
     http = new Http(t.server);
+    scenario = new Scenario(t);
   });
 
   afterAll(async () => {
@@ -29,19 +31,18 @@ describe('Student auth: register -> login -> refresh -> logout', () => {
     const web = { Origin: STUDENT_APP_ORIGIN };
 
     // Register: access token in the body, refresh token only in the cookie.
-    let res = await http
-      .post('/auth/student/register', {
-        body: { fullName: 'කසුන් සිල්වා', mobile, password: PASSWORD, alYear: 2027 },
-        headers: web,
-      })
-      .expect(201);
+    let res = await scenario.signUp({ headers: web });
     const registered = bodyOf<AuthBody>(res);
     expect(registered.accessToken).toEqual(expect.any(String));
     expect(registered.refreshToken).toBeUndefined();
     expect(registered.user.role).toBe('STUDENT');
     expect(refreshCookie(res)).toEqual(expect.any(String));
 
-    // Login with the mobile number in local format.
+    // Accounts from before email sign-up still log in with their mobile number.
+    await t.prisma.user.update({
+      where: { id: BigInt(registered.user.id) },
+      data: { phone: mobile },
+    });
     res = await http
       .post('/auth/student/login', {
         body: { identifier: `0${mobile.slice(3)}`, password: PASSWORD },
@@ -91,13 +92,7 @@ describe('Student auth: register -> login -> refresh -> logout', () => {
   });
 
   it('detects refresh-token reuse for mobile clients and revokes the session', async () => {
-    const mobile = uniqueMobile();
-    let res = await http
-      .post('/auth/student/register', {
-        body: { fullName: 'තරිඳු ජයසිංහ', mobile, password: PASSWORD },
-        headers: MOBILE,
-      })
-      .expect(201);
+    let res = await scenario.signUp();
     const first = bodyOf<AuthBody>(res);
     expect(first.refreshToken).toEqual(expect.any(String));
     expect(refreshCookie(res)).toBeUndefined();
@@ -127,12 +122,7 @@ describe('Student auth: register -> login -> refresh -> logout', () => {
     await s.acceptInvite(await s.invite(admin, email));
 
     // Student App and Tutor App sign in on the same browser (same API host).
-    let res = await http
-      .post('/auth/student/register', {
-        body: { fullName: 'දිනුකා සෙනෙවිරත්න', mobile: uniqueMobile(), password: PASSWORD },
-        headers: { Origin: STUDENT_APP_ORIGIN },
-      })
-      .expect(201);
+    let res = await scenario.signUp({ headers: { Origin: STUDENT_APP_ORIGIN } });
     expect(String(res.headers['set-cookie'])).toContain('al_refresh_student=');
     const studentCookie = refreshCookie(res) ?? '';
 

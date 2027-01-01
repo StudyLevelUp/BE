@@ -332,6 +332,25 @@ export class EnvironmentVariables {
   @IsIn(['console'])
   SMS_PROVIDER = 'console' as const;
 
+  // Email
+  /** console = writes to the log (development); resend = sends through resend.com. */
+  @IsIn(['console', 'resend'])
+  MAIL_PROVIDER: 'console' | 'resend' = 'console';
+
+  @IsOptional()
+  @IsString()
+  RESEND_API_KEY?: string;
+
+  /** The sender; its domain must be verified at Resend. */
+  @IsString()
+  @IsNotEmpty()
+  MAIL_FROM = 'eLearner <no-reply@elearner.lk>';
+
+  /** OAuth client id of "Continue with Google"; leave out to turn it off. */
+  @IsOptional()
+  @IsString()
+  GOOGLE_CLIENT_ID?: string;
+
   // Learning rules
   @Transform(toNumber)
   @IsNumber()
@@ -388,6 +407,11 @@ export function validateEnv(raw: Record<string, unknown>): AppConfig {
   ) {
     throw new Error(
       'Invalid environment configuration:\n  - VIDEO_PROCESSING_PROVIDER=mux and MUX_DIRECT_UPLOAD=true require MUX_TOKEN_ID and MUX_TOKEN_SECRET',
+    );
+  }
+  if (env.MAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {
+    throw new Error(
+      'Invalid environment configuration:\n  - MAIL_PROVIDER=resend requires RESEND_API_KEY',
     );
   }
   if (!env.MUX_SIGNING_KEY_ID !== !env.MUX_SIGNING_KEY_PRIVATE) {

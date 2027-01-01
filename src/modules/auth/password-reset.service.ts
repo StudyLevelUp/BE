@@ -14,6 +14,8 @@ import type { AppConfig } from '../../config/app-config';
 import type { AppConfigService } from '../../config/config.module';
 import { AccountStatus, TokenPurpose, UserRole } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
+import { passwordResetMail } from '../mail/mail-templates';
+import { MailService } from '../mail/mail.service';
 import { UsersService, type LoginLookup } from '../users/users.service';
 import type { ResetPasswordDto } from './dto/auth-request.dto';
 import { PasswordService } from './password/password.service';
@@ -23,9 +25,7 @@ import { SmsService } from './sms/sms.service';
 /**
  * Forgot / reset password (S-AUTH-04, T-AUTH-04).
  * - Mobile accounts get a 6-digit SMS code (max 5 attempts).
- * - Email accounts get a link token. There is no mail service in the pilot,
- *   so outside production the link is written to the log; plug email
- *   delivery into `deliverResetLink` later.
+ * - Email accounts get a link by email.
  * Tokens and codes are stored only as keyed hashes, expire after 30 minutes
  * and are single-use. A successful reset revokes every session.
  */
@@ -34,7 +34,6 @@ export class PasswordResetService {
   private readonly logger = new Logger(PasswordResetService.name);
   private readonly auth: AppConfig['auth'];
   private readonly apps: AppConfig['apps'];
-  private readonly isProduction: boolean;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -42,11 +41,11 @@ export class PasswordResetService {
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
     private readonly sms: SmsService,
+    private readonly mail: MailService,
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.auth = config.get('auth', { infer: true });
     this.apps = config.get('apps', { infer: true });
-    this.isProduction = config.get('app', { infer: true }).isProduction;
   }
 
   /**
@@ -78,7 +77,7 @@ export class PasswordResetService {
 
     const user = await this.prisma.user.findUniqueOrThrow({
       where: { id: tokenRow.userId },
-      select: { email: true, phone: true },
+      select: { email: true, phone: true, emailVerifiedAt: true },
     });
     this.passwords.assertStrong(dto.newPassword, [
       user.email ?? undefined,
@@ -94,7 +93,13 @@ export class PasswordResetService {
       if (consumed.count !== 1) throw this.invalidToken(byLink);
       await tx.user.update({
         where: { id: tokenRow.userId },
-        data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+        data: {
+          passwordHash,
+          failedLoginCount: 0,
+          lockedUntil: null,
+          // Only the owner of the address could open the link.
+          ...(byLink ? { emailVerifiedAt: user.emailVerifiedAt ?? new Date() } : {}),
+        },
       });
       await this.sessions.revokeAllForUser(tokenRow.userId, undefined, tx);
     });
@@ -105,7 +110,14 @@ export class PasswordResetService {
     if (!lookup) return;
     const user = await this.prisma.user.findUnique({
       where: 'email' in lookup ? { email: lookup.email } : { phone: lookup.phone },
-      select: { id: true, role: true, accountStatus: true, email: true, phone: true },
+      select: {
+        id: true,
+        role: true,
+        accountStatus: true,
+        email: true,
+        phone: true,
+        preferredLanguage: true,
+      },
     });
     if (!user || user.accountStatus !== AccountStatus.ACTIVE) return;
 
@@ -125,23 +137,15 @@ export class PasswordResetService {
       await this.replaceLiveToken(user.id, this.linkHash(token), expiresAt);
       const appUrl =
         user.role === UserRole.STUDENT ? this.apps.studentAppUrl : this.apps.tutorAppUrl;
-      this.deliverResetLink(user.email, `${appUrl}/reset-password?token=${token}`);
-    }
-  }
-
-  /**
-   * No mail service in the pilot. Email delivery goes here later (e.g. an
-   * SES/SMTP adapter); until then the link is logged in development only.
-   */
-  private deliverResetLink(email: string, link: string): void {
-    if (this.isProduction) {
-      this.logger.warn(
-        { to: maskIdentifier(email) },
-        'Password reset link created; email delivery is not configured',
+      await this.mail.send(
+        passwordResetMail(
+          user.email,
+          `${appUrl}/reset-password?token=${token}`,
+          this.auth.passwordResetTtlMinutes,
+          user.preferredLanguage,
+        ),
       );
-      return;
     }
-    this.logger.log({ to: maskIdentifier(email), link }, '[DEV ONLY] Password reset link');
   }
 
   /** One live reset token per user (partial unique index auth_tokens_one_live). */

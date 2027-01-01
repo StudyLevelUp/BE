@@ -52,6 +52,21 @@ export class AuthResponseDto {
   }
 }
 
+/** A sign-up that waits for the code sent to `email`. */
+export class SignupStartedDto {
+  @ApiProperty({ description: 'Send back with the code; keep it on this device' })
+  @Expose()
+  signupToken!: string;
+
+  @ApiProperty({ example: 'kasun@example.com' })
+  @Expose()
+  email!: string;
+
+  @ApiProperty({ example: 60, description: 'When a new code can be asked for' })
+  @Expose()
+  resendAfterSeconds!: number;
+}
+
 /** Back office: the invitation link the team sends to the tutor themselves. */
 export class TutorInviteResponseDto {
   @ApiProperty({ example: '12' })

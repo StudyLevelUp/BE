@@ -13,6 +13,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCookieAuth,
@@ -21,6 +22,7 @@ import {
   ApiHeader,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
@@ -35,7 +37,7 @@ import { ErrorResponseDto } from '../../common/dto/error-response.dto';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
 import { MessageResponseDto } from '../../common/dto/message-response.dto';
-import { SerializationGroup } from '../../common/serialization/serialization';
+import { SerializationGroup, toDto } from '../../common/serialization/serialization';
 import { AuthRateLimit } from '../../common/throttling/throttling';
 import { UserRole } from '../../generated/prisma/enums';
 import { MeResponseDto } from '../users/dto/me-response.dto';
@@ -54,15 +56,19 @@ import {
   DeleteAccountDto,
   EmailLoginDto,
   ForgotPasswordDto,
+  GoogleSignInDto,
   RefreshTokenBodyDto,
+  ResendSignupCodeDto,
   ResetPasswordDto,
   StudentLoginDto,
   StudentRegisterDto,
+  VerifySignupDto,
 } from './dto/auth-request.dto';
-import { AuthResponseDto } from './dto/auth-response.dto';
+import { AuthResponseDto, SignupStartedDto } from './dto/auth-response.dto';
 import { TrustedOriginGuard } from './guards/trusted-origin.guard';
 import { PasswordResetService } from './password-reset.service';
 import type { ClientMeta, IssuedTokens } from './sessions/session.service';
+import { StudentSignupService } from './signup/student-signup.service';
 import { TutorInviteService } from './tutor-invite.service';
 
 const MobileClientHeader = () =>
@@ -91,6 +97,7 @@ const FORGOT_PASSWORD_MESSAGE =
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
+    private readonly signups: StudentSignupService,
     private readonly users: UsersService,
     private readonly resets: PasswordResetService,
     private readonly invites: TutorInviteService,
@@ -100,21 +107,68 @@ export class AuthController {
   @Post('student/register')
   @Public()
   @AuthRateLimit()
-  @MobileClientHeader()
-  @ApiOperation({ summary: 'Register a student account and sign in [S-AUTH-01, S-AUTH-06]' })
-  @ApiCreatedResponse({ type: AuthResponseDto })
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: 'Start a student sign-up; emails a 6-digit code [S-AUTH-01]' })
+  @ApiAcceptedResponse({ type: SignupStartedDto })
   @ApiBadRequestResponse({
     type: ErrorResponseDto,
     description: 'VALIDATION_FAILED or AUTH_WEAK_PASSWORD',
   })
   @ApiConflictResponse({ type: ErrorResponseDto, description: 'ACCOUNT_ALREADY_EXISTS' })
-  async registerStudent(
-    @Body() dto: StudentRegisterDto,
+  @ApiServiceUnavailableResponse({ type: ErrorResponseDto, description: 'EMAIL_NOT_SENT' })
+  async registerStudent(@Body() dto: StudentRegisterDto): Promise<SignupStartedDto> {
+    return toDto(SignupStartedDto, await this.signups.start(dto));
+  }
+
+  @Post('student/register/resend')
+  @Public()
+  @AuthRateLimit()
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: 'Email a new sign-up code [S-AUTH-01]' })
+  @ApiAcceptedResponse({ type: SignupStartedDto })
+  @ApiBadRequestResponse({ type: ErrorResponseDto, description: 'AUTH_SIGNUP_EXPIRED' })
+  @ApiTooManyRequestsResponse({ type: ErrorResponseDto, description: 'RATE_LIMITED' })
+  async resendSignupCode(@Body() dto: ResendSignupCodeDto): Promise<SignupStartedDto> {
+    return toDto(SignupStartedDto, await this.signups.resend(dto.signupToken));
+  }
+
+  @Post('student/register/verify')
+  @Public()
+  @AuthRateLimit()
+  @MobileClientHeader()
+  @ApiOperation({ summary: 'Finish the sign-up with the code and sign in [S-AUTH-01, S-AUTH-06]' })
+  @ApiCreatedResponse({ type: AuthResponseDto })
+  @ApiBadRequestResponse({
+    type: ErrorResponseDto,
+    description: 'AUTH_VERIFICATION_CODE_INVALID or AUTH_SIGNUP_EXPIRED',
+  })
+  @ApiConflictResponse({ type: ErrorResponseDto, description: 'ACCOUNT_ALREADY_EXISTS' })
+  async verifySignup(
+    @Body() dto: VerifySignupDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthResponseDto> {
-    const tokens = await this.auth.registerStudent(dto, clientMeta(req));
-    return this.respond(tokens, req, res);
+    return this.respond(await this.signups.verify(dto, clientMeta(req)), req, res);
+  }
+
+  @Post('student/google')
+  @Public()
+  @AuthRateLimit()
+  @HttpCode(HttpStatus.OK)
+  @MobileClientHeader()
+  @ApiOperation({ summary: 'Sign in with Google; creates the student the first time [S-AUTH-01]' })
+  @ApiOkResponse({ type: AuthResponseDto })
+  @ApiUnauthorizedResponse({ type: ErrorResponseDto, description: 'AUTH_GOOGLE_FAILED' })
+  @ApiForbiddenResponse({
+    type: ErrorResponseDto,
+    description: 'AUTH_GOOGLE_NOT_STUDENT or AUTH_ACCOUNT_SUSPENDED',
+  })
+  async googleSignIn(
+    @Body() dto: GoogleSignInDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<AuthResponseDto> {
+    return this.respond(await this.signups.signInWithGoogle(dto, clientMeta(req)), req, res);
   }
 
   @Post('student/login')

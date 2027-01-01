@@ -4,7 +4,6 @@ import { ConfigService } from '@nestjs/config';
 import type { AuthUser } from '../../common/authorization/auth-user';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
-import { normalizeEmail, normalizeSriLankanMobile } from '../../common/utils/contact';
 import type { AppConfig } from '../../config/app-config';
 import type { AppConfigService } from '../../config/config.module';
 import { Prisma } from '../../generated/prisma/client';
@@ -13,7 +12,6 @@ import {
   AlStream,
   MediumType,
   OrderStatus,
-  UiLanguage,
   UserRole,
 } from '../../generated/prisma/enums';
 import type { PrismaTx } from '../../prisma/prisma.client';
@@ -21,11 +19,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { StorageService } from '../media/storage/storage.service';
 import { RatingStatsService } from '../reviews/rating-stats.service';
 import type { LoginLookup } from '../users/users.service';
-import type {
-  ChangePasswordDto,
-  DeleteAccountDto,
-  StudentRegisterDto,
-} from './dto/auth-request.dto';
+import type { ChangePasswordDto, DeleteAccountDto } from './dto/auth-request.dto';
 import { PasswordService } from './password/password.service';
 import { SessionService, type ClientMeta, type IssuedTokens } from './sessions/session.service';
 
@@ -51,81 +45,6 @@ export class AuthService {
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.auth = config.get('auth', { infer: true });
-  }
-
-  /** S-AUTH-01 / S-AUTH-06: creates the student and signs them in. */
-  async registerStudent(dto: StudentRegisterDto, meta: ClientMeta): Promise<IssuedTokens> {
-    const email = dto.email ? normalizeEmail(dto.email) : undefined;
-    const phone = dto.mobile ? normalizeSriLankanMobile(dto.mobile) : undefined;
-    this.assertRegistrationShape(dto, phone);
-    this.passwords.assertStrong(dto.password, [email, phone ?? undefined, dto.fullName]);
-
-    const existing = await this.prisma.user.findFirst({
-      where: { OR: [...(email ? [{ email }] : []), ...(phone ? [{ phone }] : [])] },
-      select: { id: true },
-    });
-    if (existing) throw this.duplicateAccount();
-
-    if (dto.districtId !== undefined) {
-      const district = await this.prisma.district.findUnique({
-        where: { id: dto.districtId },
-        select: { id: true },
-      });
-      if (!district) {
-        throw AppException.badRequest(
-          ErrorCode.VALIDATION_FAILED,
-          'Please choose a district from the list.',
-          [{ field: 'districtId', messages: ['Unknown district.'] }],
-        );
-      }
-    }
-
-    const passwordHash = await this.passwords.hash(dto.password);
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const school =
-          dto.schoolName && dto.districtId !== undefined
-            ? await tx.school.upsert({
-                where: { name_districtId: { name: dto.schoolName, districtId: dto.districtId } },
-                create: { name: dto.schoolName, districtId: dto.districtId },
-                update: {},
-                select: { id: true },
-              })
-            : null;
-        const user = await tx.user.create({
-          data: {
-            role: UserRole.STUDENT,
-            email: email ?? null,
-            phone: phone ?? null,
-            passwordHash,
-            preferredLanguage: dto.preferredLanguage ?? UiLanguage.SI,
-            lastLoginAt: new Date(),
-          },
-          select: { id: true },
-        });
-        await tx.studentProfile.create({
-          data: {
-            id: user.id,
-            fullName: dto.fullName,
-            schoolId: school?.id ?? null,
-            districtId: dto.districtId ?? null,
-            alYear: dto.alYear ?? null,
-          },
-        });
-        return this.sessions.startSession(
-          { id: user.id, role: UserRole.STUDENT, tutorStatus: null },
-          dto.rememberMe ?? false,
-          meta,
-          tx,
-        );
-      });
-    } catch (error) {
-      // Lost a race with a parallel registration of the same email/mobile.
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw this.duplicateAccount();
-      }
-      throw error;
-    }
   }
 
   /**
@@ -296,7 +215,11 @@ export class AuthService {
         'Please contact the team to close this account.',
       );
     }
-    if (!(await this.passwords.verify(account.passwordHash, dto.password))) {
+    // An account that only uses Google has no password; the typed word confirms it.
+    if (
+      account.passwordHash !== null &&
+      !(await this.passwords.verify(account.passwordHash, dto.password ?? ''))
+    ) {
       throw AppException.badRequest(
         ErrorCode.AUTH_CURRENT_PASSWORD_INCORRECT,
         'Your password is not correct.',
@@ -366,6 +289,7 @@ export class AuthService {
       data: {
         email: `deleted-${userId}@deleted.invalid`,
         phone: null,
+        googleSub: null,
         // The database wants a password here: a random one nobody knows.
         passwordHash: await this.passwords.hash(randomBytes(32).toString('base64url')),
         accountStatus: AccountStatus.SUSPENDED,
@@ -374,36 +298,6 @@ export class AuthService {
         lastLoginAt: null,
       },
     });
-  }
-
-  private assertRegistrationShape(dto: StudentRegisterDto, phone: string | null | undefined): void {
-    const errors: { field: string; messages: string[] }[] = [];
-    if (!dto.email && !dto.mobile) {
-      errors.push({ field: 'email', messages: ['Enter an email address or a mobile number.'] });
-    }
-    if (dto.mobile && !phone) {
-      errors.push({
-        field: 'mobile',
-        messages: ['Enter a Sri Lankan mobile number such as 071 234 5678.'],
-      });
-    }
-    if (dto.schoolName && dto.districtId === undefined) {
-      errors.push({ field: 'districtId', messages: ['Choose the district of your school.'] });
-    }
-    if (errors.length > 0) {
-      throw AppException.badRequest(
-        ErrorCode.VALIDATION_FAILED,
-        'Some details are missing or not valid. Please check the highlighted fields.',
-        errors,
-      );
-    }
-  }
-
-  private duplicateAccount(): AppException {
-    return AppException.conflict(
-      ErrorCode.ACCOUNT_ALREADY_EXISTS,
-      'An account with this email or mobile number already exists. Try logging in or resetting your password.',
-    );
   }
 
   private async recordFailedLogin(userId: bigint): Promise<void> {

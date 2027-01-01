@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import type { Response } from 'supertest';
 import { expect } from 'vitest';
 import { AccountStatus, UserRole } from '../../../src/generated/prisma/enums';
 import { PasswordService } from '../../../src/modules/auth/password/password.service';
@@ -61,6 +62,8 @@ const unique = (): string => `${Date.now().toString(36)}${randomInt(1_000_000).t
 /** A Sri Lankan mobile number unlikely to collide with earlier runs. */
 export const uniqueMobile = (): string =>
   `+9477${randomInt(10_000_000).toString().padStart(7, '0')}`;
+
+export const uniqueEmail = (name = 'student'): string => `${name}-${unique()}@e2e.example.com`;
 
 export const failingKeys = (readiness: Readiness): string[] =>
   readiness.items.filter((item) => !item.passed).map((item) => item.key);
@@ -127,14 +130,27 @@ export class Scenario {
   }
 
   async student(): Promise<Actor> {
-    const res = await this.http
+    const auth = bodyOf<AuthBody>(await this.signUp());
+    return { id: auth.user.id, token: auth.accessToken };
+  }
+
+  /** The whole sign-up: details, the code from the email, signed in. */
+  async signUp({
+    email = uniqueEmail(),
+    headers = MOBILE,
+  }: { email?: string; headers?: Record<string, string> } = {}): Promise<Response> {
+    const started = await this.http
       .post('/auth/student/register', {
-        body: { fullName: 'නිමාලි පෙරේරා', mobile: uniqueMobile(), password: PASSWORD, alYear: 2027 },
-        headers: MOBILE,
+        body: { fullName: 'නිමාලි පෙරේරා', email, password: PASSWORD, alYear: 2027 },
+      })
+      .expect(202);
+    const { signupToken } = bodyOf<{ signupToken: string }>(started);
+    return this.http
+      .post('/auth/student/register/verify', {
+        body: { signupToken, code: this.t.mail.codeFor(email) },
+        headers,
       })
       .expect(201);
-    const auth = bodyOf<AuthBody>(res);
-    return { id: auth.user.id, token: auth.accessToken };
   }
 
   // ---- Tutor: building a course -------------------------------------------------

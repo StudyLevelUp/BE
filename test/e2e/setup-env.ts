@@ -23,6 +23,7 @@ Object.assign(process.env, {
   MUX_SIGNING_KEY_PRIVATE: '',
   MUX_DIRECT_UPLOAD: 'false',
   SMS_PROVIDER: 'console',
+  MAIL_PROVIDER: 'console',
   // Reuse of a rotated refresh token is detected at once, without waiting.
   REFRESH_REUSE_GRACE_SECONDS: '0',
 });

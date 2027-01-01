@@ -6,7 +6,7 @@ import {
   PASSWORD,
   type PublishedCourse,
   Scenario,
-  uniqueMobile,
+  uniqueEmail,
 } from './support/scenario';
 import { createTestApp, type TestApp } from './support/test-app';
 
@@ -44,14 +44,8 @@ describe('Deleting a student account (S-AUTH-08)', () => {
     await t.close();
   });
 
-  const register = async (mobile: string): Promise<Actor> => {
-    const res = await http
-      .post('/auth/student/register', {
-        body: { fullName: 'නිමාලි පෙරේරා', mobile, password: PASSWORD, alYear: 2027 },
-        headers: MOBILE,
-      })
-      .expect(201);
-    const auth = bodyOf<AuthBody>(res);
+  const register = async (email: string): Promise<Actor> => {
+    const auth = bodyOf<AuthBody>(await scenario.signUp({ email }));
     return { id: auth.user.id, token: auth.accessToken };
   };
 
@@ -72,7 +66,7 @@ describe('Deleting a student account (S-AUTH-08)', () => {
     });
 
   it('removes everything when nothing was ever paid, unpaid orders too', async () => {
-    const student = await register(uniqueMobile());
+    const student = await register(uniqueEmail());
     const unpaid = await order(student);
 
     await deleteAccount(student).expect(200);
@@ -82,8 +76,8 @@ describe('Deleting a student account (S-AUTH-08)', () => {
   });
 
   it('keeps a paid order without the person', async () => {
-    const mobile = uniqueMobile();
-    const student = await register(mobile);
+    const email = uniqueEmail();
+    const student = await register(email);
     const paid = await order(student);
     await http
       .post(`/backoffice/orders/${paid.id}/payments`, {
@@ -143,15 +137,15 @@ describe('Deleting a student account (S-AUTH-08)', () => {
     });
     expect(stats.ratingCount).toBe(0);
 
-    // The old sign-in is dead, and the same mobile number can start again.
+    // The old sign-in is dead, and the same email can start again.
     await http.get('/auth/me', { token: student.token }).expect(401);
     await http
       .post('/auth/student/login', {
-        body: { identifier: mobile, password: PASSWORD },
+        body: { identifier: email, password: PASSWORD },
         headers: MOBILE,
       })
       .expect(401);
-    const again = await register(mobile);
+    const again = await register(email);
     expect(again.id).not.toBe(student.id);
   });
 });

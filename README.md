@@ -25,7 +25,7 @@ storage.
 5. [Authentication: guide for front-end developers](#5-authentication-guide-for-front-end-developers)
 6. [API conventions](#6-api-conventions)
 7. [Endpoint reference](#7-endpoint-reference)
-8. [Email delivery (not in the pilot)](#8-email-delivery-not-in-the-pilot)
+8. [Email and Google sign-in](#8-email-and-google-sign-in)
 9. [Package versions](#9-package-versions)
 10. [Known limitations](#10-known-limitations)
 
@@ -291,7 +291,7 @@ does not reveal whether an account exists.
   `POST /auth/reset-password` with `{ identifier, code, newPassword }`.
 - **Email accounts:** the reset link is `<APP_URL>/reset-password?token=...`.
   The page sends `POST /auth/reset-password` with `{ token, newPassword }`.
-  E-mail delivery is not part of the pilot (see section 8).
+  It is sent by email (see section 8).
 
 A reset or a password change signs out the other devices.
 
@@ -419,7 +419,10 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 
 | Method | Path | Access · permission | Spec ID | Purpose |
 |---|---|---|---|---|
-| POST | `/api/v1/auth/student/register` | Public | S-AUTH-01, S-AUTH-06 | Register a student account and sign in |
+| POST | `/api/v1/auth/student/register` | Public | S-AUTH-01 | Start a student sign-up; emails a 6-digit code |
+| POST | `/api/v1/auth/student/register/resend` | Public | S-AUTH-01 | Email a new sign-up code |
+| POST | `/api/v1/auth/student/register/verify` | Public | S-AUTH-01, S-AUTH-06 | Finish the sign-up with the code and sign in |
+| POST | `/api/v1/auth/student/google` | Public | S-AUTH-01 | Sign in with Google; creates the student the first time |
 | POST | `/api/v1/auth/student/login` | Public | S-AUTH-02, S-AUTH-05 | Student login with email or mobile |
 | POST | `/api/v1/auth/tutor/login` | Public | T-AUTH-02 | Tutor login |
 | POST | `/api/v1/auth/backoffice/login` | Public | §8.6 | Back-office (team) login |
@@ -761,22 +764,24 @@ order drops out and removes the student's access.
 
 ---
 
-## 8. Email delivery (not in the pilot)
+## 8. Email and Google sign-in
 
-The pilot sends no e-mail, as briefed: there is no mail or notification
-module and no SMTP settings. The single place that would send one is
-`PasswordResetService.deliverResetLink()` in
-[`src/modules/auth/password-reset.service.ts`](src/modules/auth/password-reset.service.ts).
-
-- **Today:** in development it logs the reset link (`[DEV ONLY] Password reset
-  link`, with the e-mail address masked). In production it logs only that a
-  link was created, so **e-mail password reset does not reach users in
-  production**. Mobile accounts reset by SMS code.
-- **To add e-mail later:** define a `MailService` abstraction (for example
-  SES or an SMTP adapter) and bind it in `AuthModule`, the way `SmsService` is
-  bound. Then call it from `deliverResetLink()`. Tutor invites are sent by the
-  team by hand: the back office returns the invite link
-  (`POST /backoffice/tutor-invites`), and the same adapter could send it.
+- **Student sign-up by email:** `POST /auth/student/register` emails a 6-digit
+  code and answers with a `signupToken`; `POST /auth/student/register/verify`
+  with the token and the code creates the account and signs in. Until then the
+  details wait in `signups` (removed after a day). A code lasts 10 minutes and
+  5 tries; a new one (`/register/resend`) can be asked for after a minute, and
+  one address gets at most 5 emails an hour.
+- **Continue with Google:** `POST /auth/student/google` takes the ID token of
+  Google's button, checked against `GOOGLE_CLIENT_ID`. It signs in the account
+  with that Google id, joins a student account with the same email, or creates
+  one. Joining an account whose email was never proven ends its old password.
+  Without `GOOGLE_CLIENT_ID` it answers `503`.
+- **Sending:** `MAIL_PROVIDER=resend` with `RESEND_API_KEY` and `MAIL_FROM` (its
+  domain verified at Resend). `console` logs the message in development and
+  sends nothing in production, where sign-up then answers `503 EMAIL_NOT_SENT`.
+  Another provider goes into `src/modules/mail/mail.service.ts`.
+- Tutor invites are still sent by the team by hand (`POST /backoffice/tutor-invites`).
 - **SMS:** `SMS_PROVIDER=console` logs the message (the code only outside
   production). Bind a real gateway (Dialog, Mobitel, Notify.lk, Twilio…) to
   `SmsService` in `AuthModule` before launch.
@@ -809,7 +814,6 @@ No beta, RC or `next`-tagged versions are used.
 ## 10. Known limitations
 
 - **Seeded videos have no media files** (section 2).
-- **E-mail password reset** is not delivered in production (section 8).
 - **Rate limits and lockout state** are kept in memory per instance. With
   several API instances, back the throttler with a shared store such as Redis.
 - **Video processing:** `VIDEO_PROCESSING_PROVIDER=local` is a development

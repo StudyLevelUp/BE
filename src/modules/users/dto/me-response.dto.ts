@@ -50,6 +50,10 @@ export class MeResponseDto {
   @Expose({ groups: [SerializationGroup.Owner] })
   phone!: string | null;
 
+  @ApiProperty({ description: 'False for an account that only signs in with Google' })
+  @Expose()
+  hasPassword!: boolean;
+
   @ApiProperty()
   @Expose()
   createdAt!: Date;

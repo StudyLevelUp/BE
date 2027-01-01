@@ -4,6 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import type { AppConfigService } from '../../config/config.module';
 import { RatingStatsService } from '../reviews/rating-stats.service';
+import { MailModule } from '../mail/mail.module';
 import { UsersModule } from '../users/users.module';
 import { AuthCookieService } from './auth-cookie.service';
 import { AuthMaintenanceService } from './auth-maintenance.service';
@@ -13,12 +14,15 @@ import { TrustedOriginGuard } from './guards/trusted-origin.guard';
 import { PasswordResetService } from './password-reset.service';
 import { PasswordService } from './password/password.service';
 import { SessionService } from './sessions/session.service';
+import { GoogleIdentityService } from './signup/google-identity.service';
+import { StudentSignupService } from './signup/student-signup.service';
 import { ConsoleSmsService, SmsService } from './sms/sms.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { TutorInviteService } from './tutor-invite.service';
 
 @Module({
   imports: [
+    MailModule,
     UsersModule,
     PassportModule.register({ session: false }),
     JwtModule.registerAsync({
@@ -39,6 +43,8 @@ import { TutorInviteService } from './tutor-invite.service';
     SessionService,
     PasswordService,
     PasswordResetService,
+    StudentSignupService,
+    GoogleIdentityService,
     TutorInviteService,
     AuthCookieService,
     TrustedOriginGuard,

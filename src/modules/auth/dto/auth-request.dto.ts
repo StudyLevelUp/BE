@@ -18,30 +18,17 @@ import { IsPersonName, IsSafeText, TrimText } from '../../../common/validation/v
 import { UiLanguage } from '../../../generated/prisma/enums';
 import { PASSWORD_MAX_LENGTH } from '../password/password.service';
 
-/** S-AUTH-01: name, email and/or mobile, password; school, district and A/L year optional. */
+/** S-AUTH-01: name, email and password; school, district and A/L year optional. */
 export class StudentRegisterDto {
   @ApiProperty({ example: 'කසුන් පෙරේරා', maxLength: 120 })
   @IsPersonName(120)
   fullName!: string;
 
-  @ApiPropertyOptional({
-    example: 'kasun@example.com',
-    description: 'Email and/or mobile is required',
-  })
-  @IsOptional()
+  @ApiProperty({ example: 'kasun@example.com', description: 'A 6-digit code is sent here' })
   @TrimText()
   @IsEmail({}, { message: 'Enter a valid email address.' })
   @MaxLength(254)
-  email?: string;
-
-  @ApiPropertyOptional({
-    example: '0771234567',
-    description: 'Sri Lankan mobile; stored as +947XXXXXXXX',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(20)
-  mobile?: string;
+  email!: string;
 
   @ApiProperty({
     minLength: 8,
@@ -76,8 +63,43 @@ export class StudentRegisterDto {
   @IsOptional()
   @IsEnum(UiLanguage)
   preferredLanguage?: UiLanguage;
+}
+
+/** Names a sign-up that waits for its code. */
+export class ResendSignupCodeDto {
+  @ApiProperty({ description: 'From POST /auth/student/register' })
+  @IsString()
+  @Matches(/^[A-Za-z0-9_-]{32,128}$/)
+  signupToken!: string;
+}
+
+/** The code from the email; finishes the sign-up. */
+export class VerifySignupDto extends ResendSignupCodeDto {
+  @ApiProperty({ example: '482913', description: '6-digit code sent by email' })
+  @IsString()
+  @Matches(/^\d{6}$/, { message: 'Enter the 6-digit code.' })
+  code!: string;
 
   @ApiPropertyOptional({ default: false, description: 'Stay logged in on this device (S-AUTH-05)' })
+  @IsOptional()
+  @IsBoolean()
+  rememberMe?: boolean;
+}
+
+/** "Continue with Google": signs in, or creates the account the first time. */
+export class GoogleSignInDto {
+  @ApiProperty({ description: 'ID token from Google Identity Services' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(4096)
+  credential!: string;
+
+  @ApiPropertyOptional({ enum: UiLanguage, default: UiLanguage.SI, description: 'New accounts' })
+  @IsOptional()
+  @IsEnum(UiLanguage)
+  preferredLanguage?: UiLanguage;
+
+  @ApiPropertyOptional({ default: false })
   @IsOptional()
   @IsBoolean()
   rememberMe?: boolean;
@@ -227,11 +249,11 @@ export class ChangePasswordDto {
 
 /** S-AUTH-08: password plus an explicit confirmation word. */
 export class DeleteAccountDto {
-  @ApiProperty()
+  @ApiPropertyOptional({ description: 'Required unless the account has no password (Google)' })
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(PASSWORD_MAX_LENGTH)
-  password!: string;
+  password?: string;
 
   @ApiProperty({ example: 'DELETE', description: 'Must be exactly DELETE' })
   @Equals('DELETE', { message: 'Type DELETE to confirm.' })

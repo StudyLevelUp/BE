@@ -20,9 +20,10 @@ export class AuthMaintenanceService {
     const tokens = await this.prisma.authToken.deleteMany({
       where: { OR: [{ expiresAt: { lt: cutoff } }, { consumedAt: { lt: cutoff } }] },
     });
-    if (sessions.count > 0 || tokens.count > 0) {
+    const signups = await this.prisma.signup.deleteMany({ where: { createdAt: { lt: cutoff } } });
+    if (sessions.count > 0 || tokens.count > 0 || signups.count > 0) {
       this.logger.log(
-        { sessions: sessions.count, tokens: tokens.count },
+        { sessions: sessions.count, tokens: tokens.count, signups: signups.count },
         'Purged expired auth records',
       );
     }

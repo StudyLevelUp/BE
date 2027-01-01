@@ -94,6 +94,13 @@ export interface AppConfig {
   sms: {
     provider: 'console';
   };
+  mail: {
+    provider: 'console' | 'resend';
+    resendApiKey: string | undefined;
+    from: string;
+  };
+  /** Undefined turns "Continue with Google" off. */
+  googleClientId: string | undefined;
   learning: {
     lessonAutocompleteThreshold: number;
     quizDefaultPassMark: number;
@@ -201,6 +208,12 @@ export function buildAppConfig(env: EnvironmentVariables): AppConfig {
     sms: {
       provider: env.SMS_PROVIDER,
     },
+    mail: {
+      provider: env.MAIL_PROVIDER,
+      resendApiKey: env.RESEND_API_KEY || undefined,
+      from: env.MAIL_FROM,
+    },
+    googleClientId: env.GOOGLE_CLIENT_ID || undefined,
     learning: {
       lessonAutocompleteThreshold: env.LESSON_AUTOCOMPLETE_THRESHOLD,
       quizDefaultPassMark: env.QUIZ_DEFAULT_PASS_MARK,

@@ -364,6 +364,8 @@ model User {
   email             String?       @unique @db.Citext
   phone             String?       @unique @db.VarChar(15)
   passwordHash      String?       @map("password_hash")
+  /// Google's permanent id of the account; such an account needs no password.
+  googleSub         String?       @unique @map("google_sub") @db.VarChar(255)
   accountStatus     AccountStatus @default(ACTIVE) @map("account_status")
   preferredLanguage UiLanguage    @default(SI) @map("preferred_language")
   emailVerifiedAt   DateTime?     @map("email_verified_at") @db.Timestamptz(6)
@@ -415,6 +417,29 @@ model UserSession {
   @@index([familyId]) // [GAP]
   @@index([expiresAt]) // [GAP] cleanup job
   @@map("user_sessions")
+}
+
+/// A student sign-up waiting for the code sent to its email. Removed after a day.
+model Signup {
+  id                BigInt     @id @default(autoincrement()) @map("signup_id")
+  tokenHash         Bytes      @unique @map("token_hash")
+  email             String     @db.Citext
+  fullName          String     @map("full_name") @db.VarChar(120)
+  passwordHash      String     @map("password_hash")
+  preferredLanguage UiLanguage @default(SI) @map("preferred_language")
+  districtId        Int?       @map("district_id") @db.SmallInt
+  schoolName        String?    @map("school_name") @db.VarChar(200)
+  alYear            Int?       @map("al_year") @db.SmallInt
+  codeHash          Bytes      @map("code_hash")
+  codeExpiresAt     DateTime   @map("code_expires_at") @db.Timestamptz(6)
+  codeSentAt        DateTime   @default(now()) @map("code_sent_at") @db.Timestamptz(6)
+  attemptCount      Int        @default(0) @map("attempt_count") @db.SmallInt
+  sendCount         Int        @default(1) @map("send_count") @db.SmallInt
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([email])
+  @@index([createdAt])
+  @@map("signups")
 }
 
 model AuthToken {

@@ -891,17 +891,7 @@
     "/api/v1/auth/student/register": {
       "post": {
         "operationId": "AuthController_registerStudent_v1",
-        "parameters": [
-          {
-            "name": "x-client-type",
-            "in": "header",
-            "description": "Send \"mobile\" to also receive/send the refresh token in the body",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
@@ -913,12 +903,12 @@
           }
         },
         "responses": {
-          "201": {
+          "202": {
             "description": "",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthResponseDto"
+                  "$ref": "#/components/schemas/SignupStartedDto"
                 }
               }
             }
@@ -942,9 +932,195 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "EMAIL_NOT_SENT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
           }
         },
-        "summary": "Register a student account and sign in [S-AUTH-01, S-AUTH-06]",
+        "summary": "Start a student sign-up; emails a 6-digit code [S-AUTH-01]",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/student/register/resend": {
+      "post": {
+        "operationId": "AuthController_resendSignupCode_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendSignupCodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignupStartedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "AUTH_SIGNUP_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Email a new sign-up code [S-AUTH-01]",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/student/register/verify": {
+      "post": {
+        "operationId": "AuthController_verifySignup_v1",
+        "parameters": [
+          {
+            "name": "x-client-type",
+            "in": "header",
+            "description": "Send \"mobile\" to also receive/send the refresh token in the body",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifySignupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "AUTH_VERIFICATION_CODE_INVALID or AUTH_SIGNUP_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ACCOUNT_ALREADY_EXISTS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Finish the sign-up with the code and sign in [S-AUTH-01, S-AUTH-06]",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/v1/auth/student/google": {
+      "post": {
+        "operationId": "AuthController_googleSignIn_v1",
+        "parameters": [
+          {
+            "name": "x-client-type",
+            "in": "header",
+            "description": "Send \"mobile\" to also receive/send the refresh token in the body",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignInDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AUTH_GOOGLE_FAILED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AUTH_GOOGLE_NOT_STUDENT or AUTH_ACCOUNT_SUSPENDED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with Google; creates the student the first time [S-AUTH-01]",
         "tags": [
           "auth"
         ]
@@ -15451,13 +15627,7 @@
             "maxLength": 254,
             "format": "email",
             "example": "kasun@example.com",
-            "description": "Email and/or mobile is required"
-          },
-          "mobile": {
-            "type": "string",
-            "maxLength": 20,
-            "example": "0771234567",
-            "description": "Sri Lankan mobile; stored as +947XXXXXXXX"
+            "description": "A 6-digit code is sent here"
           },
           "password": {
             "type": "string",
@@ -15490,6 +15660,63 @@
             ],
             "type": "string",
             "default": "SI"
+          }
+        },
+        "required": [
+          "fullName",
+          "email",
+          "password"
+        ]
+      },
+      "SignupStartedDto": {
+        "type": "object",
+        "properties": {
+          "signupToken": {
+            "type": "string",
+            "description": "Send back with the code; keep it on this device"
+          },
+          "email": {
+            "type": "string",
+            "example": "kasun@example.com"
+          },
+          "resendAfterSeconds": {
+            "type": "number",
+            "example": 60,
+            "description": "When a new code can be asked for"
+          }
+        },
+        "required": [
+          "signupToken",
+          "email",
+          "resendAfterSeconds"
+        ]
+      },
+      "ResendSignupCodeDto": {
+        "type": "object",
+        "properties": {
+          "signupToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{32,128}$",
+            "description": "From POST /auth/student/register"
+          }
+        },
+        "required": [
+          "signupToken"
+        ]
+      },
+      "VerifySignupDto": {
+        "type": "object",
+        "properties": {
+          "signupToken": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{32,128}$",
+            "description": "From POST /auth/student/register"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^\\d{6}$",
+            "example": "482913",
+            "description": "6-digit code sent by email"
           },
           "rememberMe": {
             "type": "boolean",
@@ -15498,8 +15725,8 @@
           }
         },
         "required": [
-          "fullName",
-          "password"
+          "signupToken",
+          "code"
         ]
       },
       "MeResponseDto": {
@@ -15563,6 +15790,10 @@
             "nullable": true,
             "description": "Only ever returned to the account owner"
           },
+          "hasPassword": {
+            "type": "boolean",
+            "description": "False for an account that only signs in with Google"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -15573,6 +15804,7 @@
           "role",
           "accountStatus",
           "preferredLanguage",
+          "hasPassword",
           "createdAt"
         ]
       },
@@ -15619,6 +15851,32 @@
           "sessionId",
           "refreshTokenExpiresAt",
           "user"
+        ]
+      },
+      "GoogleSignInDto": {
+        "type": "object",
+        "properties": {
+          "credential": {
+            "type": "string",
+            "maxLength": 4096,
+            "description": "ID token from Google Identity Services"
+          },
+          "preferredLanguage": {
+            "enum": [
+              "SI",
+              "EN"
+            ],
+            "type": "string",
+            "default": "SI",
+            "description": "New accounts"
+          },
+          "rememberMe": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "credential"
         ]
       },
       "StudentLoginDto": {
@@ -15794,7 +16052,8 @@
         "properties": {
           "password": {
             "type": "string",
-            "maxLength": 128
+            "maxLength": 128,
+            "description": "Required unless the account has no password (Google)"
           },
           "confirmation": {
             "type": "string",
@@ -15803,7 +16062,6 @@
           }
         },
         "required": [
-          "password",
           "confirmation"
         ]
       },
