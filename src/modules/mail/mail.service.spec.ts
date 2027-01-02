@@ -11,7 +11,7 @@ const service = (provider: 'console' | 'resend', isProduction = true) =>
         : { isProduction },
   } as unknown as AppConfigService);
 
-const message = signupCodeMail('a@example.com', '012345', 10, 'EN');
+const message = signupCodeMail('a@example.com', '012345', 10, 'EN', 'https://elearner.lk');
 
 describe('DefaultMailService', () => {
   afterEach(() => {
@@ -50,9 +50,18 @@ describe('DefaultMailService', () => {
 
 describe('mail templates', () => {
   it('writes in the language of the student', () => {
-    expect(signupCodeMail('a@example.com', '012345', 10, 'SI').text).toContain('විනාඩි 10ක්');
-    const reset = passwordResetMail('a@example.com', 'https://x.lk/r?a=1&b=2', 30, 'EN');
+    expect(
+      signupCodeMail('a@example.com', '012345', 10, 'SI', 'https://elearner.lk').text,
+    ).toContain('විනාඩි 10ක්');
+    const reset = passwordResetMail(
+      'a@example.com',
+      'https://x.lk/r?a=1&b=2',
+      30,
+      'EN',
+      'https://elearner.lk',
+    );
     expect(reset.text).toContain('https://x.lk/r?a=1&b=2');
     expect(reset.html).toContain('https://x.lk/r?a=1&amp;b=2');
+    expect(reset.html).toContain('https://elearner.lk/email-logo.png');
   });
 });

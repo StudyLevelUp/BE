@@ -127,7 +127,7 @@ export class PasswordResetService {
       await this.replaceLiveToken(user.id, this.codeHash(user.id, code), expiresAt);
       await this.sms.send({
         to: user.phone,
-        body: `Your A/L Courses password reset code is ${code}. It expires in ${this.auth.passwordResetTtlMinutes} minutes. Do not share it.`,
+        body: `Your eLearner password reset code is ${code}. It expires in ${this.auth.passwordResetTtlMinutes} minutes. Do not share it.`,
         logSummary: 'password reset code',
       });
       return;
@@ -143,6 +143,7 @@ export class PasswordResetService {
           `${appUrl}/reset-password?token=${token}`,
           this.auth.passwordResetTtlMinutes,
           user.preferredLanguage,
+          this.apps.studentAppUrl,
         ),
       );
     }

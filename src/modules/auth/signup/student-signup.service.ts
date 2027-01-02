@@ -44,6 +44,7 @@ const HOUR_MS = 60 * 60 * 1000;
 export class StudentSignupService {
   private readonly logger = new Logger(StudentSignupService.name);
   private readonly auth: AppConfig['auth'];
+  private readonly studentAppUrl: string;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -54,6 +55,7 @@ export class StudentSignupService {
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.auth = config.get('auth', { infer: true });
+    this.studentAppUrl = config.get('apps', { infer: true }).studentAppUrl;
   }
 
   async start(dto: StudentRegisterDto): Promise<SignupStartedDto> {
@@ -334,7 +336,9 @@ export class StudentSignupService {
 
   private async sendCode(email: string, code: string, language: UiLanguage): Promise<void> {
     try {
-      await this.mail.send(signupCodeMail(email, code, SIGNUP_CODE_TTL_MINUTES, language));
+      await this.mail.send(
+        signupCodeMail(email, code, SIGNUP_CODE_TTL_MINUTES, language, this.studentAppUrl),
+      );
     } catch (error) {
       this.logger.error({ err: error, to: maskEmail(email) }, 'Sign-up code was not sent');
       throw new AppException(
