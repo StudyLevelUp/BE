@@ -18,6 +18,9 @@
  *
  * Formulas are plain Unicode text (m s⁻², ½at²): the pilot has no LaTeX.
  *
+ * With SEED_BASICS_ONLY=true it creates only what a new live database needs:
+ * the admin, the syllabus topics and the quotes. No demo accounts or courses.
+ *
  * The seed is for an empty database and refuses to run twice. Start over
  * with `npx prisma migrate reset` (which re-runs it).
  */
@@ -57,6 +60,9 @@ const MARKER_SLUG = 'physics-mechanics-2027';
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@example.com';
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? 'Admin#Colombo2026';
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD ?? 'Demo#Kandy2026';
+
+/** Only the admin, syllabus topics and quotes: the start of a live database. */
+const BASICS_ONLY = process.env.SEED_BASICS_ONLY === 'true';
 
 /** Same argon2id parameters as PasswordService. */
 const ARGON2_OPTIONS = {
@@ -928,7 +934,20 @@ async function completeLessons(
 // ---------------------------------------------------------------------------
 
 async function main(): Promise<void> {
-  if (process.env.NODE_ENV === 'production' && process.env.SEED_ALLOW_PRODUCTION !== 'true') {
+  if (BASICS_ONLY) {
+    // A live admin must never get the password written in this file.
+    if (!process.env.SEED_ADMIN_EMAIL || (process.env.SEED_ADMIN_PASSWORD ?? '').length < 12) {
+      throw new Error(
+        'SEED_BASICS_ONLY needs SEED_ADMIN_EMAIL and a SEED_ADMIN_PASSWORD of 12 or more characters.',
+      );
+    }
+    if (ADMIN_PASSWORD === 'Admin#Colombo2026') {
+      throw new Error('SEED_BASICS_ONLY: choose another SEED_ADMIN_PASSWORD; this one is public.');
+    }
+  } else if (
+    process.env.NODE_ENV === 'production' &&
+    process.env.SEED_ALLOW_PRODUCTION !== 'true'
+  ) {
     throw new Error(
       'Refusing to seed demo data with NODE_ENV=production (set SEED_ALLOW_PRODUCTION=true to override).',
     );
@@ -943,6 +962,9 @@ async function main(): Promise<void> {
         'Demo data already present; nothing to do. Use `npx prisma migrate reset` to start over.',
       );
       return;
+    }
+    if (BASICS_ONLY && (await prisma.user.count()) > 0) {
+      throw new Error('SEED_BASICS_ONLY is for an empty database; this one already has accounts.');
     }
     const [adminHash, demoHash] = await Promise.all([
       argon2.hash(ADMIN_PASSWORD, ARGON2_OPTIONS),
@@ -1004,6 +1026,18 @@ async function main(): Promise<void> {
         const physicsId = subjectIds.get('PHYSICS') ?? 0;
         const mathsId = subjectIds.get('COMBINED_MATHS') ?? 0;
         const chemistryId = subjectIds.get('CHEMISTRY') ?? 0;
+
+        // --- Quotes -----------------------------------------------------------------
+        await tx.motivationalContent.createMany({
+          data: QUOTES.map(([quoteText, attribution], index) => ({
+            quoteText,
+            attribution,
+            placement: ContentPlacement.BOTH,
+            displayOrder: index + 1,
+          })),
+        });
+
+        if (BASICS_ONLY) return;
 
         // --- Tutors -----------------------------------------------------------------
         const saman = await createTutor(tx, demoHash, {
@@ -1354,16 +1388,6 @@ async function main(): Promise<void> {
           data: { userId: kasun, rating: 5, message: 'ඇප් එක ගොඩක් පහසුයි!', pageContext: 'dashboard' },
         });
 
-        // --- Quotes -----------------------------------------------------------------
-        await tx.motivationalContent.createMany({
-          data: QUOTES.map(([quoteText, attribution], index) => ({
-            quoteText,
-            attribution,
-            placement: ContentPlacement.BOTH,
-            displayOrder: index + 1,
-          })),
-        });
-
         // --- Rating aggregates (same rules as RatingStatsService) -------------------
         await tx.$executeRaw`
           UPDATE course_rating_stats s
@@ -1392,6 +1416,10 @@ async function main(): Promise<void> {
       { timeout: 120_000 },
     );
 
+    if (BASICS_ONLY) {
+      console.log(`Live basics created: admin ${ADMIN_EMAIL}, syllabus topics and quotes.`);
+      return;
+    }
     console.log('Demo data created.');
     console.log(`  Back office : ${ADMIN_EMAIL} (POST /api/v1/auth/backoffice/login)`);
     console.log(

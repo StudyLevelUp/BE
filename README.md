@@ -192,7 +192,9 @@ docker compose --profile app up -d --build
   host into presigned URLs (downloads, HLS segments, upload parts).
 
 The seed script is a development tool (it needs dev dependencies). Run it from
-a checkout with `DATABASE_URL` pointing at the target database.
+a checkout with `DATABASE_URL` pointing at the target database. For a new live
+database set `SEED_BASICS_ONLY=true`, `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD`
+(12+ characters): it creates only the admin, syllabus topics and quotes.
 
 ---
 
