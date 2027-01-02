@@ -161,3 +161,135 @@ export function passwordResetMail(
     logSummary: 'password reset link',
   };
 }
+
+const INVITE_POINTS = [
+  ['Ask inside the video', 'Your question appears at the moment you choose.'],
+  ['Add past-paper questions', 'Students practise with real A/L questions.'],
+  ['Set your own price', 'Or make the course free.'],
+  ['See how students answer', 'You know which questions they get wrong.'],
+] as const;
+
+const INVITE_STEPS = [
+  'Choose your password.',
+  'Add your qualification. Our team checks it.',
+  'Make your first course.',
+] as const;
+
+/**
+ * The invitation of a new tutor, in English. It has its own layout: a yellow
+ * top with the drawing of the front page. The two halves of the top are
+ * inline blocks, so they go under each other on a phone without a style sheet;
+ * Outlook for Windows gets the table in the `mso` comments instead.
+ */
+export function tutorInviteMail(
+  to: string,
+  link: string,
+  expiresAt: Date,
+  siteUrl: string,
+): MailMessage {
+  const site = escapeHtml(siteUrl);
+  const href = escapeHtml(link);
+  const date = new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'long',
+    timeZone: 'Asia/Colombo',
+  }).format(expiresAt);
+  const subject = "You're invited to teach on eLearner";
+  const title = 'Teach A/L students across Sri Lanka';
+  const intro =
+    'We would like you to join eLearner as a tutor. You make the video lessons, and students learn from them at their own pace.';
+  const expiry = `This invitation is only for you. It works once, until ${date}.`;
+  const ignore = "Don't know why you got this? You can ignore this email.";
+  const text = (size: number, colour: string) =>
+    `${FONT};font-size:${size}px;line-height:1.55;color:${colour}`;
+  const row = (left: string, right: string) =>
+    `<tr><td width="36" valign="top" style="padding:0 0 14px">${left}</td><td valign="top" style="padding:0 0 14px;${text(16, INK)}">${right}</td></tr>`;
+  const points = INVITE_POINTS.map(([name, detail]) =>
+    row(
+      `<div style="width:12px;height:12px;margin:7px 0 0;background:#ffd21f;border-radius:2px;font-size:0;line-height:0">&nbsp;</div>`,
+      `<b>${name}</b><br><span style="color:${MUTED}">${detail}</span>`,
+    ),
+  ).join('');
+  const steps = INVITE_STEPS.map((step, i) =>
+    row(`<b style="${text(16, INK)}">${i + 1}.</b>`, step),
+  ).join('');
+  const heading = (value: string) =>
+    `<h2 style="margin:0 0 16px;${FONT};font-size:18px;line-height:1.35;font-weight:bold;color:${INK}">${value}</h2>`;
+  const table =
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
+
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>${subject}</title>
+</head>
+<body style="margin:0;padding:0;background:#f8f8f5">
+<div style="display:none;max-height:0;overflow:hidden">Make your own video courses for A/L students. Your invitation works until ${date}.</div>
+${table} bgcolor="#f8f8f5">
+<tr><td align="center" style="padding:32px 12px">
+${table} style="max-width:600px">
+<tr><td bgcolor="#ffffff" style="border:1px solid #e4e4dc;border-radius:6px;overflow:hidden">
+${table}>
+<tr><td style="padding:24px 32px"><a href="${site}" style="${FONT};font-size:20px;font-weight:bold;color:${INK};text-decoration:none"><img src="${site}/email-logo.png" width="152" height="24" alt="elearner.lk" style="display:block;border:0"></a></td></tr>
+<tr><td align="center" bgcolor="#ffd21f" style="padding:12px 16px 20px;font-size:0">
+<!--[if mso]><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td width="346" valign="middle"><![endif]-->
+<div style="display:inline-block;width:100%;max-width:346px;vertical-align:middle;text-align:left">
+<div style="padding:20px 16px">
+<p style="margin:0 0 10px;${text(15, INK)}">You're invited</p>
+<h1 style="margin:0;${FONT};font-size:32px;line-height:1.18;font-weight:bold;letter-spacing:-0.5px;color:${INK}">${title}</h1>
+</div>
+</div><!--[if mso]></td><td width="220" valign="middle"><![endif]--><div style="display:inline-block;width:100%;max-width:220px;vertical-align:middle">
+<img src="${site}/email-invite.png" width="200" height="237" alt="" style="display:inline-block;border:0">
+</div>
+<!--[if mso]></td></tr></table><![endif]-->
+</td></tr>
+<tr><td style="padding:32px 32px 28px">
+<p style="margin:0 0 24px;${text(17, INK)}">${intro}</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${INK}" style="border-radius:6px"><a href="${href}" style="display:inline-block;padding:16px 28px;${FONT};font-size:16px;line-height:1.25;font-weight:bold;color:#ffffff;text-decoration:none">Accept invitation</a></td></tr></table>
+<p style="margin:14px 0 0;${text(14, MUTED)}">${expiry}</p>
+</td></tr>
+<tr><td style="padding:0 32px"><div style="border-top:1px solid #e4e4dc;font-size:0;line-height:0">&nbsp;</div></td></tr>
+<tr><td style="padding:28px 32px 14px">
+${heading('What you can do')}
+${table}>${points}</table>
+</td></tr>
+<tr><td style="padding:0 32px"><div style="border-top:1px solid #e4e4dc;font-size:0;line-height:0">&nbsp;</div></td></tr>
+<tr><td style="padding:28px 32px 14px">
+${heading('How to start')}
+${table}>${steps}</table>
+</td></tr>
+<tr><td bgcolor="#f8f8f5" style="padding:20px 32px;border-top:1px solid #e4e4dc;${text(14, MUTED)}">
+Button not working? Open this link:<br>
+<a href="${href}" style="color:${MUTED};text-decoration:underline;word-break:break-all">${href}</a>
+</td></tr>
+</table>
+</td></tr>
+<tr><td align="center" style="padding:20px 16px 0;${text(13, MUTED)}">
+${ignore}<br>
+Questions? <a href="mailto:${SUPPORT_EMAIL}" style="color:${MUTED};text-decoration:underline">${SUPPORT_EMAIL}</a>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+
+  return {
+    to,
+    subject,
+    text: [
+      title,
+      intro,
+      `Accept invitation:\n${link}`,
+      expiry,
+      `What you can do\n${INVITE_POINTS.map(([name, detail]) => `- ${name}. ${detail}`).join('\n')}`,
+      `How to start\n${INVITE_STEPS.map((step, i) => `${i + 1}. ${step}`).join('\n')}`,
+      ignore,
+      `eLearner · ${SUPPORT_EMAIL}`,
+    ].join('\n\n'),
+    html,
+    logSummary: 'tutor invitation',
+  };
+}

@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AppException } from '../../common/errors/app.exception';
 import { ErrorCode } from '../../common/errors/error-codes';
@@ -14,6 +14,8 @@ import {
   UserRole,
 } from '../../generated/prisma/enums';
 import { PrismaService } from '../../prisma/prisma.service';
+import { tutorInviteMail } from '../mail/mail-templates';
+import { MailService } from '../mail/mail.service';
 import type { AcceptInviteDto } from './dto/auth-request.dto';
 import { TutorInviteResponseDto } from './dto/auth-response.dto';
 import { PasswordService } from './password/password.service';
@@ -21,22 +23,24 @@ import { SessionService, type ClientMeta, type IssuedTokens } from './sessions/s
 
 /**
  * Tutor onboarding by invitation (T-AUTH-01). The back office creates an
- * `invited` tutor account plus a single-use token (hashed, 7 days) and gets
- * the link back to send it to the tutor; there is no mail service.
+ * `invited` tutor account plus a single-use token (hashed, 7 days). The link
+ * is emailed to the tutor and also returned, in case the email fails.
  */
 @Injectable()
 export class TutorInviteService {
   private readonly auth: AppConfig['auth'];
-  private readonly tutorAppUrl: string;
+  private readonly logger = new Logger(TutorInviteService.name);
+  private readonly apps: AppConfig['apps'];
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
     private readonly sessions: SessionService,
+    private readonly mail: MailService,
     @Inject(ConfigService) config: AppConfigService,
   ) {
     this.auth = config.get('auth', { infer: true });
-    this.tutorAppUrl = config.get('apps', { infer: true }).tutorAppUrl;
+    this.apps = config.get('apps', { infer: true });
   }
 
   /** Creates (or re-issues) an invitation. Re-inviting invalidates the previous link. */
@@ -79,12 +83,25 @@ export class TutorInviteService {
       return user.id;
     });
 
-    return toDto(TutorInviteResponseDto, {
-      userId,
-      email,
-      inviteUrl: `${this.tutorAppUrl}/accept-invite?token=${token}`,
-      expiresAt,
-    });
+    const inviteUrl = `${this.apps.tutorAppUrl}/accept-invite?token=${token}`;
+    const emailSent = await this.sendInvite(userId, email, inviteUrl, expiresAt);
+    return toDto(TutorInviteResponseDto, { userId, email, inviteUrl, expiresAt, emailSent });
+  }
+
+  /** The invitation stays valid when the email fails: the team still has the link. */
+  private async sendInvite(
+    userId: bigint,
+    email: string,
+    inviteUrl: string,
+    expiresAt: Date,
+  ): Promise<boolean> {
+    try {
+      await this.mail.send(tutorInviteMail(email, inviteUrl, expiresAt, this.apps.studentAppUrl));
+      return true;
+    } catch (error) {
+      this.logger.error({ err: error, userId }, 'Tutor invitation was not emailed');
+      return false;
+    }
   }
 
   /** Sets the password, activates the account, creates the (pending) tutor profile. */

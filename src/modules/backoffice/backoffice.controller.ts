@@ -66,7 +66,7 @@ export class BackofficeTutorsController {
   @ApiOperation({
     summary: 'Invite a tutor',
     description:
-      'Returns the single-use invite link (7 days) for the team to send to the tutor. Inviting the same address again replaces the previous link.',
+      'Emails the single-use invite link (7 days) to the tutor and returns it. `emailSent` is false when the email failed; the link still works. Inviting the same address again replaces the previous link.',
   })
   @ApiCreatedResponse({ type: TutorInviteResponseDto })
   @ApiConflictResponse({ type: ErrorResponseDto, description: 'ACCOUNT_ALREADY_EXISTS' })

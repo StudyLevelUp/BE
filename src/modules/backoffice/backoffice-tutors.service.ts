@@ -33,7 +33,7 @@ export class BackofficeTutorsService {
     private readonly qualifications: QualificationsService,
   ) {}
 
-  /** The team sends the returned single-use link to the tutor themselves (no e-mail service). */
+  /** Emails the single-use link to the tutor and returns it, so the team can also send it. */
   async invite(adminId: bigint, email: string): Promise<TutorInviteResponseDto> {
     const invite = await this.invites.createInvite(email);
     this.logger.log(`Tutor invite issued for user ${invite.userId} by admin ${adminId}`);

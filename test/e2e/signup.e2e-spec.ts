@@ -235,3 +235,52 @@ describe('Student sign-up', () => {
     await login(email).expect(200);
   });
 });
+
+describe('Tutor invitation', () => {
+  let t: TestApp;
+  let http: Http;
+  let scenario: Scenario;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    http = new Http(t.server);
+    scenario = new Scenario(t);
+  });
+
+  afterAll(async () => {
+    await t.close();
+  });
+
+  interface Invite {
+    inviteUrl: string;
+    emailSent: boolean;
+  }
+
+  it('emails the link that opens the account', async () => {
+    const admin = await scenario.admin();
+    const email = uniqueEmail();
+    const res = await http
+      .post('/backoffice/tutor-invites', { token: admin.token, body: { email } })
+      .expect(201);
+    const invite = bodyOf<Invite>(res);
+    expect(invite.emailSent).toBe(true);
+    const mails = t.mail.to(email);
+    expect(mails).toHaveLength(1);
+    expect(mails[0]?.text).toContain(invite.inviteUrl);
+    await scenario.acceptInvite(new URL(invite.inviteUrl).searchParams.get('token') ?? '');
+  });
+
+  it('keeps the link when the email fails', async () => {
+    const admin = await scenario.admin();
+    t.mail.failing = true;
+    const res = await http.post('/backoffice/tutor-invites', {
+      token: admin.token,
+      body: { email: uniqueEmail() },
+    });
+    t.mail.failing = false;
+    expect(res.status).toBe(201);
+    const invite = bodyOf<Invite>(res);
+    expect(invite.emailSent).toBe(false);
+    await scenario.acceptInvite(new URL(invite.inviteUrl).searchParams.get('token') ?? '');
+  });
+});

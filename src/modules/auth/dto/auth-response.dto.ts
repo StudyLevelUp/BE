@@ -67,7 +67,7 @@ export class SignupStartedDto {
   resendAfterSeconds!: number;
 }
 
-/** Back office: the invitation link the team sends to the tutor themselves. */
+/** Back office: the invitation, which is also emailed to the tutor. */
 export class TutorInviteResponseDto {
   @ApiProperty({ example: '12' })
   @Expose()
@@ -84,4 +84,8 @@ export class TutorInviteResponseDto {
   @ApiProperty()
   @Expose()
   expiresAt!: Date;
+
+  @ApiProperty({ description: 'False: the email failed, so the team sends the link themselves' })
+  @Expose()
+  emailSent!: boolean;
 }

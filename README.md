@@ -795,7 +795,7 @@ order drops out and removes the student's access.
   domain verified at Resend). `console` logs the message in development and
   sends nothing in production, where sign-up then answers `503 EMAIL_NOT_SENT`.
   Another provider goes into `src/modules/mail/mail.service.ts`.
-- Tutor invites are still sent by the team by hand (`POST /backoffice/tutor-invites`).
+- Tutor invites are emailed (`POST /backoffice/tutor-invites`). When the email fails, `emailSent` is false and the team sends the returned link by hand.
 - **SMS:** `SMS_PROVIDER=console` logs the message (the code only outside
   production). Bind a real gateway (Dialog, Mobitel, Notify.lk, Twilio…) to
   `SmsService` in `AuthModule` before launch.

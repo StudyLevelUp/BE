@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppConfigService } from '../../config/config.module';
-import { passwordResetMail, signupCodeMail } from './mail-templates';
+import { passwordResetMail, signupCodeMail, tutorInviteMail } from './mail-templates';
 import { DefaultMailService } from './mail.service';
 
 const service = (provider: 'console' | 'resend', isProduction = true) =>
@@ -63,5 +63,20 @@ describe('mail templates', () => {
     expect(reset.text).toContain('https://x.lk/r?a=1&b=2');
     expect(reset.html).toContain('https://x.lk/r?a=1&amp;b=2');
     expect(reset.html).toContain('https://elearner.lk/email-logo.png');
+  });
+
+  it('invites a tutor with the link and the last day in Sri Lanka', () => {
+    const link = 'https://tutor.elearner.lk/accept-invite?token=a_b-c';
+    // Already 9 January in Sri Lanka, still 8 January in UTC.
+    const mail = tutorInviteMail(
+      'a@example.com',
+      link,
+      new Date('2027-01-08T20:00:00Z'),
+      'https://elearner.lk',
+    );
+    expect(mail.text).toContain(link);
+    expect(mail.html).toContain(`href="${link}"`);
+    expect(mail.text).toContain('until 9 January 2027');
+    expect(mail.logSummary).not.toContain('a_b-c');
   });
 });
