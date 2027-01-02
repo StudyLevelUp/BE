@@ -507,6 +507,7 @@ model Video {
   thumbnailFile    MediaFile?       @relation("VideoThumbnailFile", fields: [thumbnailFileId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   renditions       VideoRendition[]
   chapters         VideoChapter[]
+  questions        VideoQuestion[]
   lesson           Lesson?
   previewForCourse Course?          @relation("CoursePreviewVideo")
   uploadSessions   UploadSession[] // [GAP]
@@ -867,6 +868,7 @@ model Lesson {
   video              Video?              @relation(fields: [videoId], references: [id], onDelete: SetNull, onUpdate: NoAction)
   attachments        LessonAttachment[]
   pastPaperQuestions PastPaperQuestion[]
+  videoQuestions     VideoQuestion[]
   quizzes            Quiz[]
   reviewForQuestions QuizQuestion[]
   progress           LessonProgress[]
@@ -890,6 +892,61 @@ model VideoChapter {
 
   @@unique([videoId, startSeconds])
   @@map("video_chapters")
+}
+
+/// The lesson's video stops at `start_seconds` and asks the student.
+/// `video_id` is the video the time was set for: when the lesson has another
+/// one, the tutor must check the time before students see the question.
+model VideoQuestion {
+  id           BigInt   @id @default(autoincrement()) @map("video_question_id")
+  lessonId     BigInt   @map("lesson_id")
+  videoId      BigInt?  @map("video_id")
+  startSeconds Int      @map("start_seconds")
+  questionText String   @map("question_text")
+  explanation  String?
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  lesson  Lesson                @relation(fields: [lessonId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  video   Video?                @relation(fields: [videoId], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  options VideoQuestionOption[]
+  answers VideoQuestionAnswer[]
+
+  @@unique([lessonId, startSeconds], map: "video_question_time_unique")
+  @@index([videoId])
+  @@map("video_questions")
+}
+
+model VideoQuestionOption {
+  id         BigInt  @id @default(autoincrement()) @map("video_option_id")
+  questionId BigInt  @map("video_question_id")
+  position   Int     @db.SmallInt
+  optionText String  @map("option_text")
+  isCorrect  Boolean @default(false) @map("is_correct")
+
+  question VideoQuestion         @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  chosenIn VideoQuestionAnswer[]
+
+  @@unique([questionId, id], map: "video_question_options_video_question_id_id_key")
+  @@unique([questionId], map: "video_question_options_one_correct", where: raw("is_correct"))
+  @@map("video_question_options")
+}
+
+/// One answer per student and question; it does not count for the course score.
+model VideoQuestionAnswer {
+  questionId  BigInt   @map("video_question_id")
+  enrolmentId BigInt   @map("enrolment_id")
+  optionId    BigInt   @map("video_option_id")
+  answeredAt  DateTime @default(now()) @map("answered_at") @db.Timestamptz(6)
+
+  question  VideoQuestion       @relation(fields: [questionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  enrolment Enrolment           @relation(fields: [enrolmentId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  option    VideoQuestionOption @relation(fields: [questionId, optionId], references: [questionId, id], onDelete: Cascade, onUpdate: NoAction, map: "video_question_answers_option_fkey")
+
+  @@id([questionId, enrolmentId])
+  @@index([enrolmentId])
+  @@index([questionId, optionId], map: "video_question_answers_option_idx")
+  @@map("video_question_answers")
 }
 
 model LessonAttachment {
@@ -1022,6 +1079,7 @@ model Enrolment {
   order          Order?           @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: NoAction)
   lessonProgress LessonProgress[]
   quizAttempts   QuizAttempt[]
+  videoAnswers   VideoQuestionAnswer[]
   notes          LessonNote[]
   review         CourseReview?
 

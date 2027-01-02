@@ -142,6 +142,9 @@ export class TutorLessonSummaryDto {
   @ApiProperty() @Expose() attachmentCount!: number;
   @ApiProperty() @Expose() pastPaperQuestionCount!: number;
   @ApiProperty() @Expose() quizCount!: number;
+  @ApiProperty({ description: 'Questions inside the video' })
+  @Expose()
+  videoQuestionCount!: number;
 }
 
 export class TutorSubunitDto {

@@ -102,7 +102,14 @@ export class CurriculumService {
                 ppqDisplayMode: true,
                 videoId: true,
                 video: { select: { status: true, durationSeconds: true } },
-                _count: { select: { attachments: true, pastPaperQuestions: true, quizzes: true } },
+                _count: {
+                  select: {
+                    attachments: true,
+                    pastPaperQuestions: true,
+                    quizzes: true,
+                    videoQuestions: true,
+                  },
+                },
               },
             },
           },
@@ -123,6 +130,7 @@ export class CurriculumService {
             attachmentCount: _count.attachments,
             pastPaperQuestionCount: _count.pastPaperQuestions,
             quizCount: _count.quizzes,
+            videoQuestionCount: _count.videoQuestions,
           })),
         })),
       })),

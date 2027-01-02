@@ -11,6 +11,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { BackofficeModule } from './modules/backoffice/backoffice.module';
 import { CatalogueModule } from './modules/catalogue/catalogue.module';
 import { ChaptersModule } from './modules/chapters/chapters.module';
+import { VideoQuestionsModule } from './modules/video-questions/video-questions.module';
 import { CoursesModule } from './modules/courses/courses.module';
 import { CurriculumModule } from './modules/curriculum/curriculum.module';
 import { EnrolmentsModule } from './modules/enrolments/enrolments.module';
@@ -64,6 +65,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CoursesModule,
     CurriculumModule,
     ChaptersModule,
+    VideoQuestionsModule,
     PastPaperQuestionsModule,
     InsightsModule,
     PricingModule,

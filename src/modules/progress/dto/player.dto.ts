@@ -9,6 +9,7 @@ import {
   PpqDisplayMode,
 } from '../../../generated/prisma/enums';
 import { SyllabusLabelDto } from '../../subjects/dto/reference.dto';
+import { StudentVideoQuestionDto } from '../../video-questions/dto/video-question.dto';
 import { LearningStatus } from '../learning-status';
 import { QuizResultDto } from './dashboard.dto';
 
@@ -177,6 +178,12 @@ export class LessonDetailDto {
   @ExposeNested(() => LessonVideoDto)
   video!: LessonVideoDto | null;
   @ApiProperty({ type: [ChapterDto] }) @ExposeNested(() => ChapterDto) chapters!: ChapterDto[];
+  @ApiProperty({
+    type: [StudentVideoQuestionDto],
+    description: 'The video stops at these times and asks, in time order',
+  })
+  @ExposeNested(() => StudentVideoQuestionDto)
+  videoQuestions!: StudentVideoQuestionDto[];
   @ApiProperty({ enum: PpqDisplayMode, description: 'Lesson setting, else the course setting' })
   @Expose()
   ppqDisplayMode!: PpqDisplayMode;

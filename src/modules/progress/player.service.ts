@@ -21,6 +21,11 @@ import {
   syllabusUnitLabel,
   syllabusUnitLabelSelect,
 } from '../subjects/syllabus-labels';
+import {
+  isShownToStudents,
+  studentVideoQuestion,
+  studentVideoQuestionSelect,
+} from '../video-questions/video-question-view';
 import { CourseCompletionService, progressPercent } from './course-completion.service';
 import { CourseStructureService, flattenLessons } from './course-structure.service';
 import {
@@ -197,6 +202,10 @@ export class PlayerService {
             syllabusSubunit: { select: syllabusSubunitLabelSelect },
           },
         },
+        videoQuestions: {
+          orderBy: { startSeconds: 'asc' },
+          select: studentVideoQuestionSelect(enrolment.enrolmentId),
+        },
         quizzes: {
           where: studentVisibleQuizWhere,
           orderBy: { id: 'asc' },
@@ -252,6 +261,9 @@ export class PlayerService {
           }
         : null,
       chapters: readyVideo?.chapters ?? [],
+      videoQuestions: lesson.videoQuestions
+        .filter((question) => isShownToStudents(question, readyVideo))
+        .map(studentVideoQuestion),
       ppqDisplayMode: mode,
       pastPaperQuestions: showQuestions
         ? await Promise.all(

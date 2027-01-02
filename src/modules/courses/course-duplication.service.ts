@@ -49,7 +49,8 @@ type QuizCopyRow = Prisma.QuizGetPayload<{ select: typeof quizCopySelect }>;
  * PDFs never change in place; deletion checks references, DESIGN A40).
  * Videos are not copied: the schema allows a video in one lesson only, so
  * lessons that had a video become DRAFT and need a new upload; chapters go
- * with their video, and past-paper chapter links are cleared.
+ * with their video, and past-paper chapter links are cleared. Questions
+ * inside a video are copied; students see them once their times are checked.
  */
 @Injectable()
 export class CourseDuplicationService {
@@ -97,6 +98,10 @@ export class CourseDuplicationService {
                     attachments: { orderBy: { position: 'asc' } },
                     pastPaperQuestions: { orderBy: { position: 'asc' } },
                     quizzes: { orderBy: { id: 'asc' }, select: quizCopySelect },
+                    videoQuestions: {
+                      orderBy: { startSeconds: 'asc' },
+                      include: { options: { orderBy: { position: 'asc' } } },
+                    },
                   },
                 },
               },
@@ -199,6 +204,24 @@ export class CourseDuplicationService {
                 imageFileId: ppq.imageFileId,
                 position: ppq.position,
               })),
+            });
+          }
+          // The copy has no video yet, so the tutor checks the times after uploading one.
+          for (const question of lesson.videoQuestions) {
+            await tx.videoQuestion.create({
+              data: {
+                lessonId: newLesson.id,
+                startSeconds: question.startSeconds,
+                questionText: question.questionText,
+                explanation: question.explanation,
+                options: {
+                  create: question.options.map(({ position, optionText, isCorrect }) => ({
+                    position,
+                    optionText,
+                    isCorrect,
+                  })),
+                },
+              },
             });
           }
           for (const quiz of lesson.quizzes) lessonQuizzes.push({ lessonId: newLesson.id, quiz });

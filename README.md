@@ -493,6 +493,7 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | PUT | `/api/v1/student/lessons/:lessonId/progress` | Student, enrolled (lesson) · `progress:update:own` | S-PLY-07, S-PLY-10 | Progress heartbeat: resume position, auto-complete at the threshold |
 | PUT | `/api/v1/student/lessons/:lessonId/completion` | Student, enrolled (lesson) · `progress:update:own` | S-PLY-10 | Mark a lesson as complete |
 | DELETE | `/api/v1/student/lessons/:lessonId/completion` | Student, enrolled (lesson) · `progress:update:own` | S-PLY-10, S-PLY-11 | Mark a lesson as not complete |
+| POST | `/api/v1/student/lessons/:lessonId/video-questions/:questionId/answer` | Student, enrolled (lesson) | — | Answer a question inside the video; the first answer counts, returns the right answer |
 
 #### Student: quizzes
 
@@ -541,6 +542,16 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 | POST | `/api/v1/tutor/videos/:videoId/chapters` | Tutor, owns video (text edit) · `curriculum:manage:own` | T-VID-04, T-VID-05 | Add a chapter mark |
 | PATCH | `/api/v1/tutor/chapters/:chapterId` | Tutor, owns chapter (text edit) · `curriculum:manage:own` | T-VID-04, T-VID-05 | Edit a chapter |
 | DELETE | `/api/v1/tutor/chapters/:chapterId` | Tutor, owns chapter (text edit) · `curriculum:manage:own` | T-VID-04, T-VID-05 | Delete a chapter; a linked past-paper question stays, unlinked |
+
+#### Tutor: questions in a video
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/tutor/lessons/:lessonId/video-questions` | Tutor, owns lesson | Questions in time order, with results |
+| POST | `/api/v1/tutor/lessons/:lessonId/video-questions` | Tutor, owns lesson (text edit) | Add a question at a time of the video |
+| POST | `/api/v1/tutor/lessons/:lessonId/video-questions/confirm-times` | Tutor, owns lesson (text edit) | Keep the times after the video was replaced |
+| PUT | `/api/v1/tutor/lessons/:lessonId/video-questions/:questionId` | Tutor, owns lesson (text edit) | Save a changed question |
+| DELETE | `/api/v1/tutor/lessons/:lessonId/video-questions/:questionId` | Tutor, owns lesson (text edit) | Delete a question with the students' answers |
 
 #### Tutor: courses
 
@@ -704,6 +715,7 @@ use `:param` placeholders. Request and response bodies are in Swagger.
 |---|---|---|---|---|
 | GET | `/api/v1/backoffice/course-submissions` | Admin · `course:review` | T-PUB-03, §8.6 | Courses waiting for review, oldest first |
 | GET | `/api/v1/backoffice/courses/:courseId` | Admin · `course:review` | T-PUB-03, §8.6 | A course with its tutor, checklist, curriculum and submission history |
+| GET | `/api/v1/backoffice/lessons/:lessonId/video-questions` | Admin · `course:review` | — | Questions inside a lesson's video |
 | POST | `/api/v1/backoffice/courses/:courseId/decision` | Admin · `course:review`, `course:publish` | T-PUB-03 | Approve and publish, request changes, or reject |
 | GET | `/api/v1/backoffice/videos/:videoId/playback` | Admin · `course:review` | T-PUB-03, §8.6 | Watch a processed video while reviewing a course |
 

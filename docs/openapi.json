@@ -11940,6 +11940,549 @@
         ]
       }
     },
+    "/api/v1/tutor/lessons/{lessonId}/video-questions": {
+      "get": {
+        "operationId": "TutorVideoQuestionsController_list_v1",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonVideoQuestionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Questions inside a lesson's video, in time order, with results",
+        "tags": [
+          "Tutor: questions in a video"
+        ]
+      },
+      "post": {
+        "operationId": "TutorVideoQuestionsController_create_v1",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoQuestionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonVideoQuestionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VIDEO_QUESTION_TIME_TAKEN, VIDEO_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Add a question at a time of the video",
+        "tags": [
+          "Tutor: questions in a video"
+        ]
+      }
+    },
+    "/api/v1/tutor/lessons/{lessonId}/video-questions/confirm-times": {
+      "post": {
+        "operationId": "TutorVideoQuestionsController_confirmTimes_v1",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonVideoQuestionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VIDEO_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Keep the times after the video was replaced",
+        "tags": [
+          "Tutor: questions in a video"
+        ]
+      }
+    },
+    "/api/v1/tutor/lessons/{lessonId}/video-questions/{questionId}": {
+      "put": {
+        "operationId": "TutorVideoQuestionsController_update_v1",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "questionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VideoQuestionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonVideoQuestionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VIDEO_QUESTION_TIME_TAKEN, VIDEO_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Save a changed question",
+        "tags": [
+          "Tutor: questions in a video"
+        ]
+      },
+      "delete": {
+        "operationId": "TutorVideoQuestionsController_remove_v1",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "name": "questionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonVideoQuestionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not yours",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Delete a question with the students' answers",
+        "tags": [
+          "Tutor: questions in a video"
+        ]
+      }
+    },
+    "/api/v1/student/lessons/{lessonId}/video-questions/{questionId}/answer": {
+      "post": {
+        "description": "Returns the right answer and why. The first answer counts; another one returns the same result.",
+        "operationId": "StudentVideoQuestionsController_answer_v1",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "questionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerVideoQuestionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VideoQuestionResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Answer a question inside the video",
+        "tags": [
+          "Student: course player"
+        ]
+      }
+    },
+    "/api/v1/backoffice/lessons/{lessonId}/video-questions": {
+      "get": {
+        "operationId": "BackofficeVideoQuestionsController_list_v1",
+        "parameters": [
+          {
+            "name": "lessonId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LessonVideoQuestionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or expired access token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role or permission not granted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "access-token": []
+          }
+        ],
+        "summary": "Questions inside a lesson's video while reviewing a course",
+        "tags": [
+          "Back office: courses"
+        ]
+      }
+    },
     "/api/v1/tutor/lessons/{lessonId}/past-paper-questions": {
       "get": {
         "operationId": "PastPaperQuestionsController_list_v1",
@@ -17869,6 +18412,92 @@
           "syllabusSubunit"
         ]
       },
+      "StudentVideoQuestionOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "optionText": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "optionText"
+        ]
+      },
+      "VideoQuestionResultDto": {
+        "type": "object",
+        "properties": {
+          "questionId": {
+            "type": "string",
+            "example": "42"
+          },
+          "selectedOptionId": {
+            "type": "string",
+            "example": "42"
+          },
+          "correctOptionId": {
+            "type": "string",
+            "example": "42"
+          },
+          "isCorrect": {
+            "type": "boolean"
+          },
+          "explanation": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "questionId",
+          "selectedOptionId",
+          "correctOptionId",
+          "isCorrect",
+          "explanation"
+        ]
+      },
+      "StudentVideoQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "startSeconds": {
+            "type": "number",
+            "description": "The video stops here"
+          },
+          "questionText": {
+            "type": "string"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentVideoQuestionOptionDto"
+            }
+          },
+          "result": {
+            "nullable": true,
+            "description": "The student's answer; null until answered",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VideoQuestionResultDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "startSeconds",
+          "questionText",
+          "options",
+          "result"
+        ]
+      },
       "PastPaperQuestionDto": {
         "type": "object",
         "properties": {
@@ -18093,6 +18722,13 @@
               "$ref": "#/components/schemas/ChapterDto"
             }
           },
+          "videoQuestions": {
+            "description": "The video stops at these times and asks, in time order",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StudentVideoQuestionDto"
+            }
+          },
           "ppqDisplayMode": {
             "enum": [
               "ON_SCREEN",
@@ -18155,6 +18791,7 @@
           "syllabusLabels",
           "video",
           "chapters",
+          "videoQuestions",
           "ppqDisplayMode",
           "pastPaperQuestions",
           "questionDocument",
@@ -21601,6 +22238,10 @@
           },
           "quizCount": {
             "type": "number"
+          },
+          "videoQuestionCount": {
+            "type": "number",
+            "description": "Questions inside the video"
           }
         },
         "required": [
@@ -21614,7 +22255,8 @@
           "durationSeconds",
           "attachmentCount",
           "pastPaperQuestionCount",
-          "quizCount"
+          "quizCount",
+          "videoQuestionCount"
         ]
       },
       "TutorSubunitDto": {
@@ -22102,6 +22744,161 @@
             "minimum": 1
           }
         }
+      },
+      "TutorVideoQuestionOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "optionText": {
+            "type": "string"
+          },
+          "isCorrect": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "optionText",
+          "isCorrect"
+        ]
+      },
+      "TutorVideoQuestionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "42"
+          },
+          "startSeconds": {
+            "type": "number"
+          },
+          "questionText": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string",
+            "nullable": true
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorVideoQuestionOptionDto"
+            }
+          },
+          "needsTimeCheck": {
+            "type": "boolean",
+            "description": "The time was set for another video. Students do not see the question until it is checked."
+          },
+          "answerCount": {
+            "type": "number",
+            "description": "Students who answered"
+          },
+          "correctCount": {
+            "type": "number",
+            "description": "Students who answered correctly"
+          }
+        },
+        "required": [
+          "id",
+          "startSeconds",
+          "questionText",
+          "explanation",
+          "options",
+          "needsTimeCheck",
+          "answerCount",
+          "correctCount"
+        ]
+      },
+      "LessonVideoQuestionsDto": {
+        "type": "object",
+        "properties": {
+          "lessonId": {
+            "type": "string",
+            "example": "42"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TutorVideoQuestionDto"
+            }
+          }
+        },
+        "required": [
+          "lessonId",
+          "questions"
+        ]
+      },
+      "VideoQuestionOptionInputDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Id of an existing answer: keep it, so answers students already gave stay"
+          },
+          "optionText": {
+            "type": "string",
+            "maxLength": 300,
+            "example": "5 m/s²"
+          },
+          "isCorrect": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "optionText",
+          "isCorrect"
+        ]
+      },
+      "VideoQuestionInputDto": {
+        "type": "object",
+        "properties": {
+          "startSeconds": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 86400,
+            "example": 400,
+            "description": "The video stops here (seconds from the start); less than its length"
+          },
+          "questionText": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "explanation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000,
+            "description": "Why the right answer is right; shown after answering"
+          },
+          "options": {
+            "minItems": 2,
+            "maxItems": 5,
+            "description": "All answers, in order; exactly one is correct",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VideoQuestionOptionInputDto"
+            }
+          }
+        },
+        "required": [
+          "startSeconds",
+          "questionText",
+          "options"
+        ]
+      },
+      "AnswerVideoQuestionDto": {
+        "type": "object",
+        "properties": {
+          "optionId": {
+            "type": "string",
+            "description": "The chosen answer"
+          }
+        },
+        "required": [
+          "optionId"
+        ]
       },
       "LinkedChapterDto": {
         "type": "object",
